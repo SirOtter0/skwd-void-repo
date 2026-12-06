@@ -2,7 +2,7 @@
 
 ## Overview
 
-Skwd-wall **`1.0.0beta29_2`** is a coordinated community release of Wall, Deck, Lens and Paper. SirOtter0 maintains the Void packaging externally. [Installation guide](docs/INSTALLATION.md) · [Download beta29_2](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-beta29_2)
+This repository provides independently maintained Void Linux packages for Skwd-wall. The published **`1.0.0beta29_2`** release coordinates Wall, Deck, Lens and Paper. The [upstream README](https://github.com/liixini/skwd-wall/blob/v2/README.md#void-linux) links to the port. [Installation guide](docs/INSTALLATION.md) · [Download beta29_2](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-beta29_2)
 
 ## Compatibility
 
