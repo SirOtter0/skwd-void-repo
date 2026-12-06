@@ -1,4 +1,4 @@
-# Use Skwd-wall beta29_2 on Void Linux
+# Use Skwd-wall on Void Linux
 
 This external community port targets Void Linux x86_64 glibc with runit. Start with the [installation guide](INSTALLATION.md).
 

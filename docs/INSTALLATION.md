@@ -1,6 +1,6 @@
 # Install Skwd-wall v2 on Void Linux
 
-Skwd-wall `1.0.0beta29_2` is a community port for Void Linux x86_64 glibc with runit. It requires glibc `2.41_1` or later. Run Wall in a Wayland session with a working Vulkan implementation. The port was tested on Niri with an NVIDIA RTX 4060 Ti.
+Skwd-wall `1.0.0beta29_3` is a community port for Void Linux x86_64 glibc with runit. It requires glibc `2.41_1` or later. Run Wall in a Wayland session with a working Vulkan implementation. The port was tested on Niri with an NVIDIA RTX 4060 Ti.
 
 ## Install with native XBPS
 
@@ -63,4 +63,4 @@ For a specific release, the [manual verification procedure](../README.md#advance
 - [Restore a previous verified package set](USERS.md#rollback)
 - [Recover from trust, dependency, and startup errors](USERS.md#troubleshooting)
 
-[Signed beta29_2 release and original assets](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-beta29_2)
+[Signed beta29_3 release and corresponding sources](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-beta29_3)

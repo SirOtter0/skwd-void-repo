@@ -2,13 +2,13 @@
 
 ## Overview
 
-This repository provides independently maintained Void Linux packages for Skwd-wall. The published **`1.0.0beta29_2`** release coordinates Wall, Deck, Lens and Paper. The [upstream README](https://github.com/liixini/skwd-wall/blob/v2/README.md#void-linux) links to the port. [Installation guide](docs/INSTALLATION.md) · [Download beta29_2](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-beta29_2)
+This repository provides independently maintained Void Linux packages for Skwd-wall. The published **`1.0.0beta29_3`** release coordinates Wall, Deck, Lens and Paper. The [upstream README](https://github.com/liixini/skwd-wall/blob/v2/README.md#void-linux) links to the port. [Installation guide](docs/INSTALLATION.md) · [Download beta29_3](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-beta29_3)
 
 ## Compatibility
 
 - **System:** Void Linux **x86_64 glibc**, with runit. The packages require glibc `2.41_1` or newer.
 - **Desktop:** Start Wall and Deck as your regular user inside a Wayland session. Wall requires a working Vulkan implementation. The port was tested on Niri with NVIDIA RTX 4060 Ti. Musl, other architectures and additional GPU and media paths remain outside the verified scope.
-- **Runtime dependencies:** A working Wayland/Vulkan stack plus `alsa-lib`, `fontconfig`, `freetype`, `libdav1d`, `libdrm`, `libgcc`, `libglvnd`, `libva`, `libxkbcommon`, `shaderc`, `vulkan-loader`, `wayland` and `zlib`. The package dry run checks the exact requirements. [Signed dependency inventory](https://github.com/SirOtter0/skwd-void-repo/releases/download/xbps-beta29_2/LICENSE-INVENTORY.json)
+- **Runtime dependencies:** A working Wayland/Vulkan stack plus `alsa-lib`, `fontconfig`, `freetype`, `libdav1d`, `libdrm`, `libgcc`, `libglvnd`, `libva`, `libxkbcommon`, `shaderc`, `vulkan-loader`, `wayland` and `zlib`. The package dry run checks the exact requirements. [Signed dependency inventory](https://github.com/SirOtter0/skwd-void-repo/releases/download/xbps-beta29_3/LICENSE-INVENTORY.json)
 
 <a name="installation"></a>
 
@@ -127,11 +127,11 @@ Before downloading, compare both fingerprints with a reference you trust indepen
 | SHA-256 SPKI | `3860084bca30b2022dd851490ba2f920524feb1dd38b578f69252e0a76e9d987` |
 | XBPS RSA fingerprint | `cb:49:33:d0:b1:e9:be:a6:3d:85:96:11:04:c4:50:e8` |
 
-Open a Bash shell and run the following block as your normal user. It creates a fresh directory, follows HTTPS redirects, verifies the public key and signed manifest, and checks all twelve manifest entries and four package signatures.
+Open a Bash shell and run the following block as your normal user. It creates a fresh directory, follows HTTPS redirects, verifies the public key and signed manifest, and checks all sixteen manifest entries and four package signatures.
 
 ```bash
 set -euo pipefail
-repo='https://github.com/SirOtter0/skwd-void-repo/releases/download/xbps-beta29_2'
+repo='https://github.com/SirOtter0/skwd-void-repo/releases/download/xbps-beta29_3'
 expected_spki='3860084bca30b2022dd851490ba2f920524feb1dd38b578f69252e0a76e9d987'
 expected_xbps='cb:49:33:d0:b1:e9:be:a6:3d:85:96:11:04:c4:50:e8'
 stage=$(mktemp -d)
@@ -149,10 +149,10 @@ openssl dgst -sha256 -verify xbps-public.pem -signature SHA256SUMS.sig SHA256SUM
 
 names=(skwd-wall-v2-local skwd-deck-local skwd-lens-local skwd-paper-local)
 packages=()
-files=(x86_64-repodata corresponding-source.tar.xz SOURCE-FILES.json LICENSE-INVENTORY.json)
+files=(x86_64-repodata corresponding-source.tar.xz SOURCE-FILES.json SOURCE-RECEIPT.json LICENSE-INVENTORY.json RESOURCE-INVENTORY.json RELEASE-NOTES.md xbps-public.pem)
 for name in "${names[@]}"; do
-    packages+=("$name-1.0.0beta29_2")
-    file="$name-1.0.0beta29_2.x86_64.xbps"
+    packages+=("$name-1.0.0beta29_3")
+    file="$name-1.0.0beta29_3.x86_64.xbps"
     files+=("$file" "$file.sig2")
 done
 printf '%s\n' "${files[@]}" | sort | diff -u - <(awk '{print $2}' SHA256SUMS | sort)
@@ -172,14 +172,14 @@ In the **same shell**, review the transaction first:
 sudo xbps-install -i -M -n -R "$stage" "${packages[@]}"
 ```
 
-Proceed if it selects the four exact beta29_2 packages and leaves unrelated packages alone. If a dependency is missing, resolve it separately from trusted official Void repositories and repeat the dry run. For example, if the plan reports that `libdav1d` is missing or too old, review `sudo xbps-install -S -n libdav1d` and install it from your official Void repository before retrying. Keep the authenticated snapshot for future recovery. [Full user guide](docs/USERS.md)
+Proceed if it selects the four exact beta29_3 packages and leaves unrelated packages alone. If a dependency is missing, resolve it separately from trusted official Void repositories and repeat the dry run. For example, if the plan reports that `libdav1d` is missing or too old, review `sudo xbps-install -S -n libdav1d` and install it from your official Void repository before retrying. Keep the authenticated snapshot for future recovery. [Full user guide](docs/USERS.md)
 
 ```bash
 sudo xbps-install -i -M -R "$stage" "${packages[@]}"
 for name in "${names[@]}"; do
     version=$(xbps-query -p pkgver "$name")
     printf '%s\n' "$version"
-    [[ $version == "$name-1.0.0beta29_2" ]]
+    [[ $version == "$name-1.0.0beta29_3" ]]
 done
 sudo xbps-pkgdb -a
 ```
@@ -190,7 +190,7 @@ Stop the Skwd processes you started. Review the dry run before applying the remo
 
 ## Rollback
 
-Keep a verified copy of all four previous packages and the matching index. Review the explicit four-package downgrade before applying it. [Rollback commands](docs/USERS.md#rollback)
+Keep the previous signed index and verified packages. Review the exact-version downgrade for Wall, Deck and Paper, including Lens if it is installed. [Rollback commands](docs/USERS.md#rollback)
 
 ## Troubleshooting
 
@@ -202,8 +202,8 @@ Native XBPS uses HTTPS and verifies package signatures with the accepted reposit
 
 ## Building from source
 
-The [beta29_2 build and assembly guide](https://github.com/SirOtter0/skwd-wall/blob/release/beta29_2-candidate/docs/void/BETA29-2-REBUILD.md) explains the exact inputs, how Wall was rebuilt, which binaries were reused and how to compare the XBPS output.
+The [beta29_3 asset and build report](https://github.com/SirOtter0/skwd-wall/blob/release/beta29_3-candidate/docs/void/BETA29-3-ASSETS.md) documents the Wall rebuild and the reuse of nine executables and five private FFmpeg libraries from beta29_2. The [signed corresponding source archive](https://github.com/SirOtter0/skwd-void-repo/releases/download/xbps-beta29_3/corresponding-source.tar.xz) includes the source and packaging inputs.
 
 ## Upstream and maintenance
 
-Skwd-wall is developed by [liixini](https://github.com/liixini/skwd-wall). This is an independent Void port maintained by **SirOtter0**. [Port source and recipes](https://github.com/SirOtter0/skwd-wall/tree/release/beta29_2-candidate) · [Void packaging issue tracker](https://github.com/SirOtter0/skwd-void-repo/issues) · [Upstream handoff](https://github.com/SirOtter0/skwd-wall/blob/release/beta29_2-candidate/docs/void/UPSTREAM.md)
+Skwd-wall is developed by [liixini](https://github.com/liixini/skwd-wall). This is an independent Void port maintained by **SirOtter0**. [Port source and recipes](https://github.com/SirOtter0/skwd-wall/tree/release/beta29_3-candidate) · [Void packaging issue tracker](https://github.com/SirOtter0/skwd-void-repo/issues) · [Upstream handoff](https://github.com/SirOtter0/skwd-wall/blob/release/beta29_3-candidate/docs/void/UPSTREAM.md)
