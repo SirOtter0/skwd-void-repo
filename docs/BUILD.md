@@ -1,6 +1,10 @@
 # Controlled builders
 
-## Current beta29_2 build and assembly
+## beta29_3 build and assembly
+
+The [beta29_3 asset and build report](https://github.com/SirOtter0/skwd-wall/blob/release/beta29_3-candidate/docs/void/BETA29-3-ASSETS.md) records the Wall rebuild. Nine executables and five private FFmpeg libraries were reused from beta29_2. The [signed release](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-beta29_3) provides the corresponding sources and source receipt.
+
+## Historical beta29_2 build and assembly
 
 Use the [beta29_2 build guide](https://github.com/SirOtter0/skwd-wall/blob/release/beta29_2-candidate/docs/void/BETA29-2-REBUILD.md) with the authenticated [corresponding sources](https://github.com/SirOtter0/skwd-void-repo/releases/download/xbps-beta29_2/corresponding-source.tar.xz). That guide distinguishes the Wall rebuild, the reuse of pinned beta29_1 inputs and the assembly comparison. A fresh independent rebuild of all four beta29_2 components was not performed.
 

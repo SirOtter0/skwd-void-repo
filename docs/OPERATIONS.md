@@ -1,6 +1,6 @@
 # Release and channel operations
 
-The signed [beta29_2 GitHub release](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-beta29_2) is the immutable source of the native Pages repository and the authenticated channel. See the [user guide](USERS.md) for installation and recovery. Production signing and publishing require separate owner approval.
+The signed [beta29_3 GitHub release](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-beta29_3) is the immutable source of the native Pages repository and the authenticated channel. See the [user guide](USERS.md) for installation and recovery. Production signing and publishing require separate owner approval.
 
 ## Publish a coordinated version
 

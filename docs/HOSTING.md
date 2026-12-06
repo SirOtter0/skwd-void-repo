@@ -2,7 +2,7 @@
 
 ## Versioned releases
 
-The [versioned GitHub release](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-beta29_2) serves beta29_2 over HTTPS. Anonymous downloads and XBPS access to the release asset prefix were checked. Use the [manual verification guide](../README.md#advanced-manual-verification) to install a specific release from a verified local snapshot.
+The [versioned GitHub release](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-beta29_3) serves beta29_3 over HTTPS. Anonymous downloads and XBPS access to the release asset prefix were checked. Use the [manual verification guide](../README.md#advanced-manual-verification) to install a specific release from a verified local snapshot.
 
 ## Stable channel
 
