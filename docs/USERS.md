@@ -6,7 +6,7 @@ Start Skwd-wall as your desktop user. If Deck is already running in the session,
 
 ## Installation and updates
 
-The [recommended native installation](INSTALLATION.md#install-with-native-xbps) uses the public repository. The [authenticated channel](../README.md#authenticated-installation) adds signed index and freshness checks. The [advanced manual procedure](../README.md#advanced-manual-verification) verifies a versioned release directly.
+The [recommended native installation](INSTALLATION.md#install-with-native-xbps) uses the public repository. The [authenticated channel](VERIFIED-INSTALL.md#authenticated-installation) adds signed index and freshness checks. The [advanced manual procedure](VERIFIED-INSTALL.md#advanced-manual-verification) verifies a versioned release directly.
 
 Native users update with `sudo xbps-install -Su`. XBPS resolves the exact Wall dependencies for Deck and Paper and updates Lens if it is installed. For authenticated users, run:
 
