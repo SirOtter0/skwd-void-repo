@@ -30,7 +30,7 @@ https://github.com/user-attachments/assets/46efe308-806d-466d-8834-3052134f00eb
 
 <img width="100%" alt="Demo of the Skwd-wall colour studio" src="https://github.com/user-attachments/assets/bf06fd2d-77b2-4acc-b28a-1f4b380c975d" />
 
-<sub>Images and videos by [liixini](https://github.com/liixini/skwd-wall), from the upstream project. They may show features newer than the packaged release.</sub>
+<sub>Images and videos by [liixini](https://github.com/liixini/skwd-wall), from the upstream project.</sub>
 
 <a name="installation"></a>
 
