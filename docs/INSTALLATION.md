@@ -48,13 +48,13 @@ Paper supplies the renderers. Session startup is left to your desktop configurat
 
 ## Authenticated and manual installation
 
-Native XBPS verifies package signatures over HTTPS. The [authenticated channel](../README.md#authenticated-installation) additionally verifies the signed index, checks expiry, and rejects older releases after establishing local state. Users of that method synchronize before running XBPS:
+Native XBPS verifies package signatures over HTTPS. The [authenticated channel](VERIFIED-INSTALL.md#authenticated-installation) additionally verifies the signed index, checks expiry, and rejects older releases after establishing local state. Users of that method synchronize before running XBPS:
 
 ```sh
 sudo /usr/local/sbin/skwd-xbps-sync && sudo xbps-install -Su
 ```
 
-For a specific release, the [manual verification procedure](../README.md#advanced-manual-verification) checks the independently trusted production key, signed manifest, and package signatures before installing from a local snapshot. It also verifies the corresponding-source archive.
+For a specific release, the [manual verification procedure](VERIFIED-INSTALL.md#advanced-manual-verification) checks the independently trusted production key, signed manifest, and package signatures before installing from a local snapshot. It also verifies the corresponding-source archive.
 
 ## Maintenance and recovery
 
