@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+from runpy import run_path
 import shutil
 import ssl
 import subprocess
@@ -20,7 +21,10 @@ import time
 
 REPO = Path(__file__).resolve().parents[1]
 PACKAGES = ("skwd-wall-v2-local", "skwd-deck-local", "skwd-lens-local", "skwd-paper-local")
-REV = ("1.0.0beta29_2", "1.0.0beta29_3")
+RELEASE_IDENTITY = run_path(str(REPO / "scripts/sync-channel.py"))["release_identity"]
+# The helper installed by users of beta29_2 and beta29_3 knows only beta versions.
+BETA_ONLY_HELPER = "56c296bbe56d43f6afe71b05b874bec453527962"
+REV = ("1.0.0beta29_3", "1.0.1_1")
 
 
 def run(*argv, **kwargs):
@@ -69,7 +73,7 @@ def make_release(directory, payload, key, version, published_key, invalid_sig=Fa
 def channel(case, version, sequence, manifest, key, expired=False):
     now = int(time.time())
     offset = 7200 if expired else 0
-    body = json.dumps({"schema": 1, "tag": "xbps-beta" + version.split("beta")[1],
+    body = json.dumps({"schema": 1, "tag": RELEASE_IDENTITY(version)[1],
                        "version": version, "sequence": sequence, "issued": now - 60 - offset,
                        "expires": now + 3600 - offset, "manifest_sha256": manifest})
     payload = case / "body"
@@ -188,14 +192,16 @@ def build_fixture(work, media, origin, native=False):
         "CHANNEL": f"{origin}/stable/channel.json", "RELEASES": f"{origin}/releases",
         "SPKI": spki, "FINGERPRINT": fingerprint,
     }
-    script = (REPO / "scripts/sync-channel.py").read_text()
-    for name, value in replacements.items():
-        script, count = re.subn(rf'^{name} = ".*"$', f'{name} = "{value}"', script, flags=re.M)
-        assert count == 1
-    script = script.replace("/var/lib/skwd-xbps", "/var/lib/skwd-xbps-lab")
-    if not native:
-        script = script.replace("/etc/xbps.d/30-skwd-void.conf", "/run/skwd-channel-lab-conf/skwd.conf")
-    (media / "test-sync-channel.py").write_text(script)
+    current = (REPO / "scripts/sync-channel.py").read_text()
+    previous = run("git", "-C", REPO, "show", f"{BETA_ONLY_HELPER}:scripts/sync-channel.py").decode()
+    for filename, script in (("test-sync-channel.py", current), ("beta-only-sync-channel.py", previous)):
+        for name, value in replacements.items():
+            script, count = re.subn(rf'^{name} = ".*"$', f'{name} = "{value}"', script, flags=re.M)
+            assert count == 1
+        script = script.replace("/var/lib/skwd-xbps", "/var/lib/skwd-xbps-lab")
+        if not native:
+            script = script.replace("/etc/xbps.d/30-skwd-void.conf", "/run/skwd-channel-lab-conf/skwd.conf")
+        (media / filename).write_text(script)
     (media / "xbps-fingerprint").write_text(fingerprint + "\n")
     return web, cases
 
@@ -237,6 +243,7 @@ def main():
         env = dict(os.environ, SKWD_VM_SERIAL=str(serial))
         with (work / "qemu.log").open("w") as log:
             qemu = subprocess.Popen(["qemu-system-x86_64", "-machine", "q35,vmport=off",
+                *(["-accel", "kvm"] if os.access("/dev/kvm", os.W_OK) else []),
                 "-accel", "tcg,thread=multi", "-cpu", "max", "-smp", "2", "-m", "2048",
                 "-nodefaults", "-no-user-config", "-display", "none", "-monitor", "none",
                 "-netdev", "user,id=lab",

@@ -17,7 +17,7 @@ reject() {
     previous=$(readlink /var/lib/skwd-xbps-lab/current)
     if "${helper[@]}"; then echo "FAIL accepted $1"; exit 1; fi
     [[ $(readlink /var/lib/skwd-xbps-lab/current) == "$previous" ]]
-    version_is 1.0.0beta29_2
+    version_is 1.0.0beta29_3
     printf 'PASS rejected %s and kept installed/current state\n' "$1"
 }
 # The guest starts from the known pre-beta29 base. Use no external repositories.
@@ -61,7 +61,7 @@ printf 'y\n' | install -i -R "$local_repo" -S
 test -e "$receipt"
 echo 'PASS native XBPS verified-snapshot key import and prompt refusal'
 install -y skwd-wall-v2-local skwd-deck-local skwd-lens-local skwd-paper-local
-version_is 1.0.0beta29_2
+version_is 1.0.0beta29_3
 xbps-pkgdb -a
 echo 'PASS clean installation of the four synthetic packages'
 
@@ -71,10 +71,16 @@ done
 select_case update
 # A sync of XBPS reads the verified local snapshot only.
 install -Suy </dev/null
-version_is 1.0.0beta29_2
+version_is 1.0.0beta29_3
+before=$(readlink /var/lib/skwd-xbps-lab/current)
+if python3 -I "$media/beta-only-sync-channel.py" 2> /run/skwd-beta-only; then exit 1; fi
+grep -F 'Invalid release version or tag' /run/skwd-beta-only
+[[ $(readlink /var/lib/skwd-xbps-lab/current) == "$before" ]]
+version_is 1.0.0beta29_3
+echo 'PASS the helper shipped with beta29 refuses 1.0.1_1 and keeps the installed release'
 "${helper[@]}"
 install -Suy </dev/null
-version_is 1.0.0beta29_3
+version_is 1.0.1_1
 xbps-pkgdb -a
 echo 'PASS simulated coordinated update with xbps-install -Su after authentication'
 bad_previous=$(readlink /var/lib/skwd-xbps-lab/current)
@@ -82,21 +88,21 @@ for scenario in initial newer-sequence-older-version; do
     select_case "$scenario"
     if "${helper[@]}"; then echo "FAIL accepted replay $scenario"; exit 1; fi
     [[ $(readlink /var/lib/skwd-xbps-lab/current) == "$bad_previous" ]]
-    version_is 1.0.0beta29_3
+    version_is 1.0.1_1
 done
 echo 'PASS replay and version rollback refused'
 previous="/var/lib/skwd-xbps-lab/$previous"
-old=(skwd-wall-v2-local-1.0.0beta29_2 skwd-deck-local-1.0.0beta29_2 skwd-lens-local-1.0.0beta29_2 skwd-paper-local-1.0.0beta29_2)
+old=(skwd-wall-v2-local-1.0.0beta29_3 skwd-deck-local-1.0.0beta29_3 skwd-lens-local-1.0.0beta29_3 skwd-paper-local-1.0.0beta29_3)
 install -i -R "$previous" -n -f "${old[@]}"
 install -i -R "$previous" -y -f "${old[@]}"
-version_is 1.0.0beta29_2
+version_is 1.0.0beta29_3
 [[ $(readlink /var/lib/skwd-xbps-lab/current) == "$bad_previous" ]]
 xbps-pkgdb -a
 echo 'PASS explicit rollback, stable cursor unchanged'
 
 # Probe native remote XBPS after the authenticated local-channel scenarios.
 select_case initial
-direct="$root/releases/xbps-beta29_2"
+direct="$root/releases/xbps-beta29_3"
 fingerprint=$(cat "$media/xbps-fingerprint")
 if timeout 20 xbps-query -i -M -v -R --repository "$direct" -L | grep -F "$fingerprint"; then
     timeout 20 xbps-install -i -M -D -y -c /run/skwd-channel-native-cache \
