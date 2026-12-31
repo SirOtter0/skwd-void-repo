@@ -1,6 +1,6 @@
 # Install Skwd-wall v2 on Void Linux
 
-Skwd-wall `1.0.1_1` is a community port for Void Linux x86_64 glibc with runit. It requires glibc `2.41_1` or later. Run Wall in a Wayland session with a working Vulkan implementation. The port was tested on Niri with an NVIDIA RTX 4060 Ti.
+Skwd-wall `1.0.1_1` is a community port for Void Linux x86_64 glibc with runit. It requires glibc `2.41_2` or later, which XBPS updates if needed. Run Wall in a Wayland session with a Vulkan 1.3 driver. Deck reads your wallpapers in a sandbox that needs Linux 6.2 or later with Landlock and seccomp, as in Void's own kernels. The port was tested on Niri with an NVIDIA RTX 4060 Ti.
 
 ## Install with native XBPS
 
@@ -23,7 +23,7 @@ sudo xbps-install skwd-lens-local
 
 ## Update
 
-If you come from beta29, [back up your data and restart Skwd](USERS.md#update-from-beta29-to-101).
+If you come from beta29, [close Skwd and back up your data first](USERS.md#update-from-beta29-to-101).
 
 ```sh
 sudo xbps-install -Su
@@ -60,7 +60,7 @@ For a specific release, the [manual verification procedure](VERIFIED-INSTALL.md#
 
 ## Optional programs
 
-Skwd uses these when they are installed: a desktop portal or `zenity` for choosing files, `yt-dlp` and `ffmpeg` for YouTube downloads, `libnotify` for notifications, and `matugen` or another supported theme generator for colours.
+Skwd uses these when they are installed: a desktop portal or `zenity` for choosing files, `yt-dlp` and `ffmpeg` for YouTube downloads, `libnotify` for notifications, `bsdtar` for importing or exporting Lens model packs, and `matugen` or another supported theme generator for colours.
 
 ## Maintenance and recovery
 

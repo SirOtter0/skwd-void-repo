@@ -36,7 +36,7 @@ https://github.com/user-attachments/assets/46efe308-806d-466d-8834-3052134f00eb
 
 ## Quick installation
 
-You need Void Linux **x86_64 glibc** (`2.41_1` or newer) with runit, a Wayland session and working Vulkan. The port was tested on Niri with an NVIDIA RTX 4060 Ti.
+You need Void Linux **x86_64 glibc** (`2.41_2` or newer) with runit, a Wayland session and Vulkan 1.3. The port was tested on Niri with an NVIDIA RTX 4060 Ti.
 
 ```sh
 sudo sh -c 'set -C; printf "%s\n" "repository=https://sirotter0.github.io/skwd-void-repo" > /etc/xbps.d/30-skwd-void.conf' &&
@@ -73,11 +73,13 @@ The packages do not configure session startup.
 
 ## Updating
 
+**If you come from beta29, [close Skwd and back up your data first](docs/USERS.md#update-from-beta29-to-101).** Then:
+
 ```sh
 sudo xbps-install -Su
 ```
 
-If you come from beta29, [back up your data first](docs/USERS.md#update-from-beta29-to-101). If you use the authenticated channel, [synchronize it first](docs/VERIFIED-INSTALL.md#updating-the-authenticated-channel).
+If you use the authenticated channel, [synchronize it first](docs/VERIFIED-INSTALL.md#updating-the-authenticated-channel).
 
 <a name="authenticated-installation"></a>
 <a name="advanced-manual-verification"></a>

@@ -18,18 +18,31 @@ Keep a backup of Skwd settings and catalogue data, and retain a previous verifie
 
 ## Update from beta29 to 1.0.1
 
-Close Wall and stop `skwd-walld` before updating, and start them again afterwards. A running beta29 daemon does not understand the new renderer.
+Programs of the two versions do not work together, and version 1.0.1 moves the wallpaper history, the state of each monitor and some settings. So close everything and make a backup before you update.
 
-Back up your Skwd data first. Version 1.0.1 moves the wallpaper history and the state of each monitor to another directory and rewrites some settings, so beta29_3 cannot recover them by itself:
+**1. Get the data helper.** It needs Python (`sudo xbps-install -S python3`). [Read it first](../scripts/skwd-data.py) if you like.
 
-```sh
-tar -C "$HOME" --ignore-failed-read -czf "$HOME/skwd-beta29-backup.tar.gz" \
-    .config/skwd-wall-v2 .cache/skwd-wall-v2 .local/share/skwd-wall-v2 .local/state/skwd-wall-v2
+```bash
+curl -q --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+    'https://raw.githubusercontent.com/SirOtter0/skwd-void-repo/main/scripts/skwd-data.py' --output ~/skwd-data.py &&
+printf '%s  %s\n' '399312b27c5a0e04895a67f3f4e3de5fc4b03256c1ae2e4af5a2dbb7d9e4817d' ~/skwd-data.py | sha256sum --strict -c -
 ```
 
-Then update as usual. If you use the authenticated channel, [renew its helper once](VERIFIED-INSTALL.md#renew-the-helper). XBPS also installs `DirectXShaderCompiler` from the official Void repository. Paper uses it for Wallpaper Engine scenes.
+**2. Close Skwd and save your data.** Run this as your desktop user while Skwd is running, so that it can see which directories Skwd uses:
 
-If you set another cache directory, add it to the backup.
+```sh
+python3 ~/skwd-data.py backup
+```
+
+It closes Wall, the daemon, Paper and its renderers. Then it writes a new file, `~/skwd-backup-….tar.gz`, and checks it. If it says that something keeps restarting, stop whatever starts Skwd in your session, or log out and do this from a text console. Your wallpaper folders are not included.
+
+**3. Update before you open Skwd again.** If you use the authenticated channel, [renew its helper first](VERIFIED-INSTALL.md#renew-the-helper).
+
+```sh
+sudo xbps-install -Su
+```
+
+**4. Start Skwd** as usual. XBPS also installs `DirectXShaderCompiler` from the official Void repository. Paper uses it for Wallpaper Engine scenes.
 
 ## Switching repository methods
 
@@ -48,7 +61,7 @@ Replace the repository line only if it currently says `repository=/var/lib/skwd-
 
 ## Uninstalling
 
-Stop the Skwd processes you started. Review the dry run before removing the packages, and omit `skwd-lens-local` from both commands if it is not installed. Verify package database integrity afterward.
+Close Skwd with `python3 ~/skwd-data.py stop` or log out. Review the dry run before removing the packages, and omit `skwd-lens-local` from both commands if it is not installed. Verify package database integrity afterward.
 
 ```sh
 sudo xbps-remove -n skwd-wall-v2-local skwd-deck-local skwd-lens-local skwd-paper-local
@@ -72,15 +85,24 @@ sudo unlink /usr/local/sbin/skwd-xbps-sync
 
 ## Rollback
 
-Restore the previous coordinated package set from a verified local snapshot. Authenticate its signed manifest and package signatures when available. For the historical beta29_1 backup, match the whole backup against its original trusted manifest. Keep the current snapshot and back up your data before downgrading.
+Restore the previous coordinated package set from a verified local snapshot. Authenticate its signed manifest and package signatures when available. For the historical beta29_1 backup, match the whole backup against its original trusted manifest. Keep the current snapshot.
 
-Run the following in Bash. Enter the absolute directory containing the verified index and the required packages. Enter the exact version, such as `1.0.0beta29_3`. The command always selects Wall, Deck and Paper at that version. It selects Lens at the same version only if Lens is currently installed.
+**Close Skwd first.** Programs of two versions do not work together. This also backs up your present data:
+
+```sh
+python3 ~/skwd-data.py backup
+```
+
+If you do not have the helper, [get it here](#update-from-beta29-to-101). Do not start Skwd again until the packages, and your data if you restore it, are in place.
+
+Run the following in Bash. Enter the absolute directory containing the verified index and the required packages. Snapshots of the authenticated channel are readable only by root: list them with `sudo ls /var/lib/skwd-xbps`. Each is a `snapshot-…` directory. Enter the exact version, such as `1.0.0beta29_3`. The command always selects Wall, Deck and Paper at that version. It selects Lens at the same version only if Lens is currently installed.
 
 ```bash
 set -euo pipefail
 read -r -p 'Verified repository directory: ' previous
 read -r -p 'Exact package version: ' previous_version
-[[ $previous == /* && -f $previous/x86_64-repodata ]]
+[[ $previous == /* ]]
+sudo test -f "$previous/x86_64-repodata"
 [[ $previous_version =~ ^[0-9]+\.[0-9]+\.[0-9]+(beta[0-9]+)?_[1-9][0-9]*$ ]]
 components=(skwd-wall-v2-local skwd-deck-local skwd-paper-local)
 if xbps-query -p pkgver skwd-lens-local >/dev/null 2>&1; then
@@ -106,15 +128,15 @@ done
 sudo xbps-pkgdb -a
 ```
 
-Package rollback leaves your user data in place. Favourites and settings that both versions know keep working. To recover the wallpaper history, monitor state and exact settings after going back from 1.0.1, stop Skwd and restore the backup you made before updating:
+Package rollback leaves your user data in place. Favourites and settings that both versions know keep working. To get back the wallpaper history, monitor state and exact settings you had before 1.0.1, restore your backup before you start Skwd:
 
 ```sh
-for path in .config .cache .local/share .local/state; do
-    if [ -e "$HOME/$path/skwd-wall-v2" ]; then mv "$HOME/$path/skwd-wall-v2" "$HOME/$path/skwd-wall-v2.from-1.0.1"; fi
-done
-tar -C "$HOME" -xzf "$HOME/skwd-beta29-backup.tar.gz"
+python3 ~/skwd-data.py restore ~/skwd-backup-….tar.gz
 ```
- If older packages need unsupported system library versions, recover from a known-good system or VM snapshot.
+
+It returns every directory to its original place and keeps the present data beside it, under a name that ends in `.before-restore-` and the date.
+
+If older packages need unsupported system library versions, recover from a known-good system or VM snapshot.
 
 ## Troubleshooting
 
