@@ -8,7 +8,7 @@
 
 ![Void Linux x86_64 glibc](https://img.shields.io/badge/Void_Linux-x86__64_glibc-478061?style=for-the-badge&logo=voidlinux&logoColor=white)
 ![Wayland and Vulkan](https://img.shields.io/badge/Wayland-Vulkan-FFBC00?style=for-the-badge&logo=wayland&logoColor=black)
-[![Release 1.0.0beta29_3](https://img.shields.io/badge/release-1.0.0beta29__3-6750A4?style=for-the-badge)](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-beta29_3)
+[![Release 1.0.1_1](https://img.shields.io/badge/release-1.0.1__1-6750A4?style=for-the-badge)](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-1.0.1_1)
 
 [Install](#quick-installation) · [Run](#running-skwd-wall) · [User guide](docs/USERS.md) · [Issues](https://github.com/SirOtter0/skwd-void-repo/issues)
 
@@ -77,7 +77,7 @@ The packages do not configure session startup.
 sudo xbps-install -Su
 ```
 
-If you use the authenticated channel, [synchronize it first](docs/VERIFIED-INSTALL.md#updating-the-authenticated-channel).
+If you come from beta29, [back up your data first](docs/USERS.md#update-from-beta29-to-101). If you use the authenticated channel, [synchronize it first](docs/VERIFIED-INSTALL.md#updating-the-authenticated-channel).
 
 <a name="authenticated-installation"></a>
 <a name="advanced-manual-verification"></a>
@@ -95,9 +95,9 @@ Native XBPS uses HTTPS and verifies package signatures. It does not check our si
 | Go back to an earlier version | [Rollback](docs/USERS.md#rollback) |
 | Uninstall | [Uninstalling](docs/USERS.md#uninstalling) |
 | Switch repository methods | [Migration](docs/USERS.md#switching-repository-methods) |
-| Inspect the build | [Build report](https://github.com/SirOtter0/skwd-wall/blob/release/beta29_3-candidate/docs/void/BETA29-3-ASSETS.md) · [Signed sources](https://github.com/SirOtter0/skwd-void-repo/releases/download/xbps-beta29_3/corresponding-source.tar.xz) · [Port recipes](https://github.com/SirOtter0/skwd-wall/tree/release/beta29_3-candidate) |
-| Check dependencies and licenses | [Signed inventory](https://github.com/SirOtter0/skwd-void-repo/releases/download/xbps-beta29_3/LICENSE-INVENTORY.json) |
+| Inspect the build | [Resource and security review](https://github.com/SirOtter0/skwd-wall/blob/release/1.0.1-candidate/docs/void/1.0.1-ASSETS.md) · [Signed sources](https://github.com/SirOtter0/skwd-void-repo/releases/download/xbps-1.0.1_1/corresponding-source.tar.xz) · [Port recipes](https://github.com/SirOtter0/skwd-wall/tree/release/1.0.1-candidate) |
+| Check dependencies and licenses | [Signed inventory](https://github.com/SirOtter0/skwd-void-repo/releases/download/xbps-1.0.1_1/LICENSE-INVENTORY.json) |
 
 ---
 
-Skwd-wall is developed by [liixini](https://github.com/liixini/skwd-wall). This independent Void port is maintained by **SirOtter0**. [Upstream handoff](https://github.com/SirOtter0/skwd-wall/blob/release/beta29_3-candidate/docs/void/UPSTREAM.md)
+Skwd-wall is developed by [liixini](https://github.com/liixini/skwd-wall). This independent Void port is maintained by **SirOtter0**. [Upstream handoff](https://github.com/SirOtter0/skwd-wall/blob/release/1.0.1-candidate/docs/void/UPSTREAM.md)

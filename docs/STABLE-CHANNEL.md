@@ -1,6 +1,8 @@
 # Authenticated XBPS stable channel
 
-The stable channel is [stable/channel.json](https://raw.githubusercontent.com/SirOtter0/skwd-void-repo/main/stable/channel.json) on the distribution repository's default branch. Sequence 1 points to the [versioned beta29_2 release](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-beta29_2) and expires on 2027-01-24 at 17:34:30 UTC. Renew before expiry with a higher sequence. Reuse the same manifest when the packages stay the same.
+The stable channel is [stable/channel.json](https://raw.githubusercontent.com/SirOtter0/skwd-void-repo/main/stable/channel.json) on the distribution repository's default branch. Sequence 2 points to the [versioned beta29_3 release](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-beta29_3) and expires on 2027-02-04 at 11:38:52 UTC. Renew before expiry with a higher sequence. Reuse the same manifest when the packages stay the same.
+
+Helpers installed before 1.0.1 accept only beta version numbers. They refuse a stable version, keep the installed release and must be [renewed once](VERIFIED-INSTALL.md#renew-the-helper).
 
 ## Hosting
 

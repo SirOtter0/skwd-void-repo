@@ -1,6 +1,6 @@
 # Install Skwd-wall v2 on Void Linux
 
-Skwd-wall `1.0.0beta29_3` is a community port for Void Linux x86_64 glibc with runit. It requires glibc `2.41_1` or later. Run Wall in a Wayland session with a working Vulkan implementation. The port was tested on Niri with an NVIDIA RTX 4060 Ti.
+Skwd-wall `1.0.1_1` is a community port for Void Linux x86_64 glibc with runit. It requires glibc `2.41_1` or later. Run Wall in a Wayland session with a working Vulkan implementation. The port was tested on Niri with an NVIDIA RTX 4060 Ti.
 
 ## Install with native XBPS
 
@@ -22,6 +22,8 @@ sudo xbps-install skwd-lens-local
 ```
 
 ## Update
+
+If you come from beta29, [back up your data and restart Skwd](USERS.md#update-from-beta29-to-101).
 
 ```sh
 sudo xbps-install -Su
@@ -56,6 +58,10 @@ sudo /usr/local/sbin/skwd-xbps-sync && sudo xbps-install -Su
 
 For a specific release, the [manual verification procedure](VERIFIED-INSTALL.md#advanced-manual-verification) checks the independently trusted production key, signed manifest, and package signatures before installing from a local snapshot. It also verifies the corresponding-source archive.
 
+## Optional programs
+
+Skwd uses these when they are installed: a desktop portal or `zenity` for choosing files, `yt-dlp` and `ffmpeg` for YouTube downloads, `libnotify` for notifications, and `matugen` or another supported theme generator for colours.
+
 ## Maintenance and recovery
 
 - [Switch between native and authenticated repositories](USERS.md#switching-repository-methods)
@@ -63,4 +69,4 @@ For a specific release, the [manual verification procedure](VERIFIED-INSTALL.md#
 - [Restore a previous verified package set](USERS.md#rollback)
 - [Recover from trust, dependency, and startup errors](USERS.md#troubleshooting)
 
-[Signed beta29_3 release and corresponding sources](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-beta29_3)
+[Signed 1.0.1_1 release and corresponding sources](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-1.0.1_1)

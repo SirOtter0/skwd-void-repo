@@ -16,6 +16,21 @@ sudo /usr/local/sbin/skwd-xbps-sync && sudo xbps-install -Su
 
 Keep a backup of Skwd settings and catalogue data, and retain a previous verified package set for rollback. If the authenticated origin is unavailable or verification fails, its helper keeps the previous snapshot. Plain XBPS uses that snapshot and continues to use the configured Void repositories for the rest of the system.
 
+## Update from beta29 to 1.0.1
+
+Close Wall and stop `skwd-walld` before updating, and start them again afterwards. A running beta29 daemon does not understand the new renderer.
+
+Back up your Skwd data first. Version 1.0.1 moves the wallpaper history and the state of each monitor to another directory and rewrites some settings, so beta29_3 cannot recover them by itself:
+
+```sh
+tar -C "$HOME" --ignore-failed-read -czf "$HOME/skwd-beta29-backup.tar.gz" \
+    .config/skwd-wall-v2 .cache/skwd-wall-v2 .local/share/skwd-wall-v2 .local/state/skwd-wall-v2
+```
+
+Then update as usual. If you use the authenticated channel, [renew its helper once](VERIFIED-INSTALL.md#renew-the-helper). XBPS also installs `DirectXShaderCompiler` from the official Void repository. Paper uses it for Wallpaper Engine scenes.
+
+If you set another cache directory, add it to the backup.
+
 ## Switching repository methods
 
 Use only one Skwd repository for routine XBPS transactions. Both methods use `/etc/xbps.d/30-skwd-void.conf`. Check for duplicate Skwd declarations in `/etc/xbps.d` and `/usr/share/xbps.d` before switching. Wait for XBPS and synchronization to finish before editing the file.
@@ -59,14 +74,14 @@ sudo unlink /usr/local/sbin/skwd-xbps-sync
 
 Restore the previous coordinated package set from a verified local snapshot. Authenticate its signed manifest and package signatures when available. For the historical beta29_1 backup, match the whole backup against its original trusted manifest. Keep the current snapshot and back up your data before downgrading.
 
-Run the following in Bash. Enter the absolute directory containing the verified index and the required packages. Enter the exact version, such as `1.0.0beta29_1` for the historical backup. The command always selects Wall, Deck and Paper at that version. It selects Lens at the same version only if Lens is currently installed.
+Run the following in Bash. Enter the absolute directory containing the verified index and the required packages. Enter the exact version, such as `1.0.0beta29_3`. The command always selects Wall, Deck and Paper at that version. It selects Lens at the same version only if Lens is currently installed.
 
 ```bash
 set -euo pipefail
 read -r -p 'Verified repository directory: ' previous
 read -r -p 'Exact package version: ' previous_version
 [[ $previous == /* && -f $previous/x86_64-repodata ]]
-[[ $previous_version =~ ^1\.0\.0beta[0-9]+_[1-9][0-9]*$ ]]
+[[ $previous_version =~ ^[0-9]+\.[0-9]+\.[0-9]+(beta[0-9]+)?_[1-9][0-9]*$ ]]
 components=(skwd-wall-v2-local skwd-deck-local skwd-paper-local)
 if xbps-query -p pkgver skwd-lens-local >/dev/null 2>&1; then
     components+=(skwd-lens-local)
@@ -91,7 +106,15 @@ done
 sudo xbps-pkgdb -a
 ```
 
-Package rollback leaves your user data in place. Restore it from your backup where appropriate. If older packages need unsupported system library versions, recover from a known-good system or VM snapshot.
+Package rollback leaves your user data in place. Favourites and settings that both versions know keep working. To recover the wallpaper history, monitor state and exact settings after going back from 1.0.1, stop Skwd and restore the backup you made before updating:
+
+```sh
+for path in .config .cache .local/share .local/state; do
+    if [ -e "$HOME/$path/skwd-wall-v2" ]; then mv "$HOME/$path/skwd-wall-v2" "$HOME/$path/skwd-wall-v2.from-1.0.1"; fi
+done
+tar -C "$HOME" -xzf "$HOME/skwd-beta29-backup.tar.gz"
+```
+ If older packages need unsupported system library versions, recover from a known-good system or VM snapshot.
 
 ## Troubleshooting
 

@@ -17,7 +17,7 @@ curl -q --fail --silent --show-error --location \
     --proto '=https' --proto-redir '=https' \
     'https://raw.githubusercontent.com/SirOtter0/skwd-void-repo/main/scripts/sync-channel.py' \
     --output "$stage/skwd-xbps-sync"
-printf '%s  %s\n' '40656bd1eb388842747e37879fd6e48829a874f15da137884d3978f0f5a44f5c' "$stage/skwd-xbps-sync" | sha256sum --strict -c -
+printf '%s  %s\n' '0dcf2c74b51083bd02343fff196f26073ce04055ff11ae279f0ddb105f38bf62' "$stage/skwd-xbps-sync" | sha256sum --strict -c -
 cat "$stage/skwd-xbps-sync"
 ```
 
@@ -44,6 +44,21 @@ sudo xbps-pkgdb -a
 ```
 
 The helper uses the production fingerprints listed in [Advanced manual verification](#advanced-manual-verification). It authenticates the signed channel and manifest, verifies the index and all four XBPS signatures, and registers the verified local snapshot. Subsequent runs preserve an identical configuration and refuse to replace a different one.
+
+<a name="renew-the-helper"></a>
+
+### Renew the helper once for 1.0.1
+
+The helper installed with beta29_2 or beta29_3 accepts only beta version numbers. With the 1.0.1_1 channel it stops with `Invalid release version or tag` and keeps your installed version and snapshot. Nothing is lost, but you receive no Skwd updates until you renew it.
+
+Run the first block of [Authenticated installation](#authenticated-installation) again to download and check the new helper. Then, in the same shell, replace the old one and update:
+
+```bash
+sudo install -o root -g root -m 0755 "$stage/skwd-xbps-sync" /usr/local/sbin/skwd-xbps-sync
+sudo /usr/local/sbin/skwd-xbps-sync && sudo xbps-install -Su
+```
+
+The repository registration, the accepted key and the earlier snapshots stay as they are. Native XBPS users do not need this step.
 
 ### Updating the authenticated channel
 
@@ -76,7 +91,7 @@ Open a Bash shell and run the following block as your normal user. It creates a 
 
 ```bash
 set -euo pipefail
-repo='https://github.com/SirOtter0/skwd-void-repo/releases/download/xbps-beta29_3'
+repo='https://github.com/SirOtter0/skwd-void-repo/releases/download/xbps-1.0.1_1'
 expected_spki='3860084bca30b2022dd851490ba2f920524feb1dd38b578f69252e0a76e9d987'
 expected_xbps='cb:49:33:d0:b1:e9:be:a6:3d:85:96:11:04:c4:50:e8'
 stage=$(mktemp -d)
@@ -96,8 +111,8 @@ names=(skwd-wall-v2-local skwd-deck-local skwd-lens-local skwd-paper-local)
 packages=()
 files=(x86_64-repodata corresponding-source.tar.xz SOURCE-FILES.json SOURCE-RECEIPT.json LICENSE-INVENTORY.json RESOURCE-INVENTORY.json RELEASE-NOTES.md xbps-public.pem)
 for name in "${names[@]}"; do
-    packages+=("$name-1.0.0beta29_3")
-    file="$name-1.0.0beta29_3.x86_64.xbps"
+    packages+=("$name-1.0.1_1")
+    file="$name-1.0.1_1.x86_64.xbps"
     files+=("$file" "$file.sig2")
 done
 printf '%s\n' "${files[@]}" | sort | diff -u - <(awk '{print $2}' SHA256SUMS | sort)
@@ -117,14 +132,14 @@ In the **same shell**, review the transaction first:
 sudo xbps-install -i -M -n -R "$stage" "${packages[@]}"
 ```
 
-Proceed if it selects the four exact beta29_3 packages and leaves unrelated packages alone. If a dependency is missing, resolve it separately from trusted official Void repositories and repeat the dry run. For example, if the plan reports that `libdav1d` is missing or too old, review `sudo xbps-install -S -n libdav1d` and install it from your official Void repository before retrying. Keep the authenticated snapshot for future recovery. [Full user guide](USERS.md)
+Proceed if it selects the four exact 1.0.1_1 packages and leaves unrelated packages alone. If a dependency is missing, resolve it separately from trusted official Void repositories and repeat the dry run. For example, if the plan reports that `libdav1d` or `DirectXShaderCompiler` is missing or too old, review `sudo xbps-install -S -n libdav1d DirectXShaderCompiler` and install it from your official Void repository before retrying. Keep the authenticated snapshot for future recovery. [Full user guide](USERS.md)
 
 ```bash
 sudo xbps-install -i -M -R "$stage" "${packages[@]}"
 for name in "${names[@]}"; do
     version=$(xbps-query -p pkgver "$name")
     printf '%s\n' "$version"
-    [[ $version == "$name-1.0.0beta29_3" ]]
+    [[ $version == "$name-1.0.1_1" ]]
 done
 sudo xbps-pkgdb -a
 ```

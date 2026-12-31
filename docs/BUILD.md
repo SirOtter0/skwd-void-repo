@@ -1,5 +1,9 @@
 # Controlled builders
 
+## 1.0.1 build and assembly
+
+The [rebuild guide](https://github.com/SirOtter0/skwd-wall/blob/release/1.0.1-candidate/security/void-1.0.1/README.md) covers source preparation, the offline build of all four components, the tests and the assembly. All ten executables and the five private FFmpeg libraries were built from the 1.0.1 sources.
+
 ## beta29_3 build and assembly
 
 The [beta29_3 asset and build report](https://github.com/SirOtter0/skwd-wall/blob/release/beta29_3-candidate/docs/void/BETA29-3-ASSETS.md) records the Wall rebuild. Nine executables and five private FFmpeg libraries were reused from beta29_2. The [signed release](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-beta29_3) provides the corresponding sources and source receipt.
