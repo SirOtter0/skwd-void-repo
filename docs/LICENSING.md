@@ -1,6 +1,6 @@
 # Licensing status
 
-## Current beta29_2 release
+## beta29_2 release
 
 The public release includes the [license inventory](https://github.com/SirOtter0/skwd-void-repo/releases/download/xbps-beta29_2/LICENSE-INVENTORY.json) and [corresponding sources](https://github.com/SirOtter0/skwd-void-repo/releases/download/xbps-beta29_2/corresponding-source.tar.xz). See the [installation guide](INSTALLATION.md) for the current distribution methods.
 
