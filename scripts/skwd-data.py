@@ -5,8 +5,9 @@
   skwd-data.py backup [DIRECTORY]   stop, then write and verify a new archive (default: your home)
   skwd-data.py restore ARCHIVE      stop, move the present data aside, then restore every directory
 
-Run it as your desktop user, not as root. Run "backup" while Skwd is running: the directories come from the
-running daemon, or from this shell when none runs. A restore uses the directories recorded in the archive.
+Run it as your desktop user, not as root. Run "backup" while Skwd is running, because the running daemon tells
+which directories it uses. If Skwd cannot run, add --this-shell to use the directories that this shell's
+environment gives, after checking the list. A restore uses the directories recorded in the archive.
 Nothing is deleted: a restore renames the present data. The archive does not hold wallpaper folders, Lens and
 drawing models, or files outside Skwd's directories, except a linked config.json.
 """
@@ -64,16 +65,21 @@ def daemon_environments():
             yield dict(os.fsdecode(pair).split("=", 1) for pair in pairs if b"=" in pair)
 
 
-def session_directories():
+def session_directories(this_shell):
     found = [directories(environment) for environment in daemon_environments()]
     if any(roots != found[0] for roots in found):
         raise Failure("Several Skwd daemons use different directories. Close all but the one to back up.")
     if found:
         print("Using the directories of the running daemon.")
         return found[0]
-    print("Skwd is not running, so these are the directories that this shell's environment gives. If your session\n"
-          "sets its own, start Skwd and run this again.")
-    return directories(dict(os.environ))
+    roots = directories(dict(os.environ))
+    print("Skwd is not running. This shell's environment gives these directories:")
+    for path, name in roots.items():
+        print(f"  {name}: {path}{'' if kind(path) else ' (does not exist)'}")
+    if not this_shell:
+        raise Failure("Nothing was saved, because your session may use other directories. Start Skwd and run this "
+                      "again. If Skwd cannot run and the list is right, add --this-shell.")
+    return roots
 
 
 def stop():
@@ -111,12 +117,18 @@ def kind(path, follow=True):
     """The file type, or None only when nothing is there. Any other error stops the program."""
     try:
         return stat.S_IFMT(os.stat(path, follow_symlinks=follow).st_mode)
-    except (FileNotFoundError, NotADirectoryError):
+    except FileNotFoundError:
         return None
 
 
+class Roots(dict):
+    """{path as Skwd uses it: what it is}, without those that are part of another one.
+
+    "places" also has the real directory behind every path, and "settings" the real path of the settings file."""
+
+
 def directories(environment):
-    """{path as Skwd uses it: what it is}, by the same rules as Skwd 1.0.0beta29 and 1.0.1."""
+    """The directories of Skwd, by the same rules as Skwd 1.0.0beta29 and 1.0.1."""
     home = environment.get("HOME") or "/"
 
     def base(variable, default):
@@ -142,22 +154,27 @@ def directories(environment):
         "state": environment.get("SKWD_WALL_V2_STATE") or f"{state}/{NAME}",
         "scene settings": paper_state,
     }
-    roots, seen = {}, {}
+    roots, seen = Roots(), {}
+    roots.places = {}
     for name, path in found.items():
-        path = Path(os.path.normpath(path))
+        path = Path(path)  # Not normalized: after a link, ".." is not the directory that the text suggests.
         if not path.is_absolute():
             raise Failure(f"The {name} directory is not an absolute path: {path}")
+        if ".." in path.parts and not kind(path):
+            raise Failure(f"The {name} directory does not exist and its path is ambiguous: {path}")
         real = path.resolve()
         if real == Path(home).resolve() or real in Path(home).resolve().parents:
             raise Failure(f"The {name} directory contains your whole home: {path}")
         if kind(path) not in (None, stat.S_IFDIR):
             raise Failure(f"The {name} path is not a directory: {path}")
+        roots.places[str(path)] = str(real)
         if real not in seen:
             seen[real] = path
             roots[path] = name
     for real, path in seen.items():
         if any(other in real.parents for other in seen):
             del roots[path]  # Already part of the outer directory.
+    roots.settings = Path(config).resolve() / "config.json"
     return roots
 
 
@@ -169,22 +186,14 @@ def fail(error):
     raise error
 
 
-def linked_settings(path, present):
-    """The file outside Skwd's directories that this link leads to, if it is one that belongs in the backup."""
+def outside(path, roots):
+    """The target of this link, if it is out of Skwd's directories."""
     target = path.resolve()
-    if any(root.resolve() in target.parents for root in present):
-        return None
-    if path.name.startswith("wall.sqlite"):
-        raise Failure(f"{path} is a link to {target}. Move the database back into Skwd's directory first: "
-                      "its recent changes are in other files beside it.")
-    if path.name == "config.json" and kind(target) == stat.S_IFREG:
-        return target
-    print(f"  only the link is saved, not its target: {path} -> {target}")
-    return None
+    return None if any(root.resolve() in target.parents for root in roots) else target
 
 
-def backup(destination):
-    roots = session_directories()
+def backup(destination, this_shell=False):
+    roots = session_directories(this_shell)
     stop()
     present = [path for path in roots if kind(path)]
     if not present:
@@ -192,8 +201,12 @@ def backup(destination):
     destination = Path(destination).resolve()
     if any(root.resolve() in (destination, *destination.parents) for root in present):
         raise Failure("Choose a destination outside Skwd's own directories")
-    manifest = {"schema": 1, "roots": [], "absent": [str(path) for path in roots if path not in present],
-                "linked": [], "files": {}}
+    manifest = {"schema": 2, "roots": [], "absent": [str(path) for path in roots if path not in present],
+                "places": roots.places, "linked": None, "files": {}}
+    if kind(roots.settings, follow=False) == stat.S_IFLNK and (target := outside(roots.settings, present)):
+        if kind(target) != stat.S_IFREG:
+            raise Failure(f"The settings file {roots.settings} is a link that leads to no file: {target}")
+        manifest["linked"] = {"path": str(roots.settings), "real": str(target), "member": "linked"}
     descriptor, name = tempfile.mkstemp(".tar.gz", time.strftime("skwd-backup-%Y%m%d-%H%M%S-"), destination)
     archive = Path(name)
     try:
@@ -204,7 +217,6 @@ def backup(destination):
                     manifest["files"][member] = digest(content)
                 tar.add(path, member, recursive=False)
 
-            linked = set()
             for number, root in enumerate(present):
                 real = root.resolve()
                 manifest["roots"].append({"path": str(root), "real": str(real), "name": roots[root],
@@ -218,15 +230,18 @@ def backup(destination):
                         what = kind(path, follow=False)
                         if what == stat.S_IFLNK:
                             tar.add(path, member, recursive=False)
-                            if target := linked_settings(path, present):
-                                linked.add(target)
+                            target = outside(path, present)
+                            if target and entry.startswith("wall.sqlite"):
+                                raise Failure(f"{path} is a link to {target}. Move the database back into Skwd's "
+                                              "directory first: its recent changes are in other files beside it.")
+                            if target and path != roots.settings:
+                                print(f"  only the link is saved, not its target: {path} -> {target}")
                         elif what == stat.S_IFREG:
                             add(path, member)
                         else:
                             print(f"  skipped, not a file: {path}")
-            for number, target in enumerate(sorted(linked)):
-                manifest["linked"].append({"path": str(target), "member": f"linked/{number}"})
-                add(target, f"linked/{number}")
+            if linked := manifest["linked"]:
+                add(Path(linked["real"]), linked["member"])
             with tempfile.NamedTemporaryFile("w", suffix=".json") as listing:
                 json.dump(manifest, listing)
                 listing.flush()
@@ -243,8 +258,8 @@ def backup(destination):
         print(f"  {row['name']}: {row['path']}")
     for path in manifest["absent"]:
         print(f"  did not exist: {path}")
-    for row in manifest["linked"]:
-        print(f"  linked settings: {row['path']}")
+    if linked:
+        print(f"  linked settings: {linked['real']}")
     print(f"Saved and verified: {archive}")
 
 
@@ -257,25 +272,33 @@ def inspect(archive):
                 manifest = json.load(tar.extractfile(member))
             elif member.isreg() or member.islnk():
                 found[os.path.normpath(member.name)] = digest(tar.extractfile(member))
-    if not manifest or manifest.get("schema") != 1:
+    if not manifest or manifest.get("schema") != 2:
         raise Failure(f"Not a Skwd backup: {archive}")
     if found != {os.path.normpath(name): value for name, value in manifest["files"].items()}:
         raise Failure(f"The archive is damaged or incomplete: {archive}")
     return manifest
 
 
+def same_places(manifest):
+    """Every path must lead where it led when the backup was made, also those that did not exist."""
+    for path, real in manifest["places"].items():
+        if (now := str(Path(path).resolve())) != real:
+            raise Failure(f"{path} led to {real} when you made the backup, and now to {now}. Point it back first.")
+
+
 def restore(archive):
     archive = Path(archive).resolve()
     manifest = inspect(archive)
-    for row in manifest["roots"]:
-        if Path(row["path"]).resolve() != Path(row["real"]):
-            raise Failure(f"{row['path']} led to {row['real']} when you made the backup, and now to "
-                          f"{Path(row['path']).resolve()}. Point it back first.")
+    same_places(manifest)
     # Every destination, and the member of the archive that belongs there. Directories that did not exist
     # then hold only newer records, so they are set aside with nothing in their place.
-    wanted = {Path(row["real"]): row["member"] for row in [*manifest["roots"]]}
-    wanted |= {Path(row["path"]): row["member"] for row in manifest["linked"]}
-    wanted |= {Path(path).resolve(): None for path in manifest["absent"]}
+    linked = manifest["linked"]
+    rows = [(row["real"], row["member"]) for row in manifest["roots"]]
+    rows += [(linked["real"], linked["member"])] if linked else []
+    rows += [(manifest["places"][path], None) for path in manifest["absent"]]
+    wanted = {Path(path): member for path, member in rows}
+    if len(wanted) != len(rows) or any(other in path.parents for path in wanted for other in wanted):
+        raise Failure(f"The archive names one place twice: {archive}")
     for path in wanted:
         if os.path.ismount(path):
             raise Failure(f"{path} is a mount point and cannot be moved aside. Restore it by hand from {archive}")
@@ -308,6 +331,10 @@ def restore(archive):
             if path in ready:
                 ready[path].rename(path)
                 undo.append((path, ready[path]))
+        # The restored directories bring their own links back. They must still lead to what was restored.
+        same_places(manifest)
+        if linked and str(Path(linked["path"]).resolve()) != linked["real"]:
+            raise Failure(f"The restored settings would not lead to {linked['real']}, so nothing was changed.")
     except BaseException:
         for source, target in reversed(undo):
             source.rename(target)
@@ -325,7 +352,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("stop")
-    commands.add_parser("backup").add_argument("directory", nargs="?", default=os.path.expanduser("~"))
+    save = commands.add_parser("backup")
+    save.add_argument("directory", nargs="?", default=os.path.expanduser("~"))
+    save.add_argument("--this-shell", action="store_true", help="Skwd cannot run: use this shell's environment")
     commands.add_parser("restore").add_argument("archive")
     args = parser.parse_args()
     if os.getuid() == 0:
@@ -334,7 +363,7 @@ def main():
     if args.command == "stop":
         stop()
     elif args.command == "backup":
-        backup(args.directory)
+        backup(args.directory, args.this_shell)
     else:
         restore(args.archive)
 

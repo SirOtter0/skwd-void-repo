@@ -23,7 +23,7 @@ sudo xbps-install skwd-lens-local
 
 ## Update
 
-If you come from beta29, [close Skwd and back up your data first](USERS.md#update-from-beta29-to-101).
+If you come from beta29, [close Skwd and back up your data first](USERS.md#update-from-beta29-to-101). For later updates, close Skwd first and start it again afterwards.
 
 ```sh
 sudo xbps-install -Su
@@ -50,13 +50,13 @@ Paper supplies the renderers. Session startup is left to your desktop configurat
 
 ## Authenticated and manual installation
 
-Native XBPS verifies package signatures over HTTPS. The [authenticated channel](VERIFIED-INSTALL.md#authenticated-installation) additionally verifies the signed index, checks expiry, and rejects older releases after establishing local state. Users of that method synchronize before running XBPS:
+Native XBPS verifies package signatures over HTTPS. The [authenticated channel](VERIFIED-INSTALL.md#authenticated-installation) additionally verifies the signed index, checks expiry, and rejects older releases after establishing local state. Users of that method close Skwd as above and synchronize before running XBPS:
 
 ```sh
 sudo /usr/local/sbin/skwd-xbps-sync && sudo xbps-install -Su
 ```
 
-For a specific release, the [manual verification procedure](VERIFIED-INSTALL.md#advanced-manual-verification) checks the independently trusted production key, signed manifest, and package signatures before installing from a local snapshot. It also verifies the corresponding-source archive.
+For a specific release, the [manual verification procedure](VERIFIED-INSTALL.md#advanced-manual-verification) checks the independently trusted production key, signed manifest, and package signatures before installing from a local snapshot. Close Skwd before that too if an earlier version is installed. It also verifies the corresponding-source archive.
 
 ## Optional programs
 

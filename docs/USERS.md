@@ -16,6 +16,8 @@ Close Skwd before each update, and start it again afterwards: programs of two ve
 sudo /usr/local/sbin/skwd-xbps-sync && sudo xbps-install -Su
 ```
 
+Run one daemon for each set of data directories. Two daemons on the same data overwrite each other's history.
+
 Keep a backup of Skwd settings and catalogue data, and retain a previous verified package set for rollback. If the authenticated origin is unavailable or verification fails, its helper keeps the previous snapshot. Plain XBPS uses that snapshot and continues to use the configured Void repositories for the rest of the system.
 
 ## Update from beta29 to 1.0.1
@@ -27,7 +29,7 @@ Programs of the two versions do not work together, and version 1.0.1 moves the w
 ```bash
 curl -q --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
     'https://raw.githubusercontent.com/SirOtter0/skwd-void-repo/main/scripts/skwd-data.py' --output ~/skwd-data.py &&
-printf '%s  %s\n' '94249a6646e924338dc88785bd8187804185ae373ee294f1bc39871c073a881c' ~/skwd-data.py | sha256sum --strict -c -
+printf '%s  %s\n' '31bd5a239aa43f9c9f67d7d9044a800f8a4b070c6eea0e690aeeb292bcf604cb' ~/skwd-data.py | sha256sum --strict -c -
 ```
 
 **2. Turn off whatever restarts Skwd**, if you set that up, but leave Skwd running. For a runit service of yours, use `sv once` with its directory. In a script with a loop, remove the loop. A line that only starts Skwd at login can stay.
@@ -39,6 +41,8 @@ python3 ~/skwd-data.py backup
 ```
 
 It closes Wall, the daemon, Paper and its renderers. Then it writes a new archive in your home and checks it. **Note the file name in its last line**: this is the copy that takes you back to beta29. The lines above it list what it holds. Your wallpaper folders, the Lens and drawing models, and most files that you linked from elsewhere are not included.
+
+If Skwd is not running, the helper lists the directories that your terminal would give it and saves nothing. Start Skwd and repeat the command. If Skwd cannot start and the list is right, add `--this-shell`.
 
 **4. Update before you open Skwd again.** If you use the authenticated channel, [renew its helper first](VERIFIED-INSTALL.md#renew-the-helper). Do not log out in between if your session starts Skwd.
 
@@ -55,6 +59,8 @@ sudo /usr/local/sbin/skwd-xbps-sync && sudo xbps-install -Su
 **5. Start Skwd** as usual, and turn on again what you turned off (`sv up` for a runit service). XBPS also installs `DirectXShaderCompiler` from the official Void repository. Paper uses it for Wallpaper Engine scenes.
 
 ## Switching repository methods
+
+**Before you switch from beta29, [close Skwd and back up your data](#update-from-beta29-to-101)**, steps 1 to 3. For any other version, close Skwd first. The update at the end of either method replaces the programs. Start Skwd again when it has finished.
 
 Use only one Skwd repository for routine XBPS transactions. Both methods use `/etc/xbps.d/30-skwd-void.conf`. Check for duplicate Skwd declarations in `/etc/xbps.d` and `/usr/share/xbps.d` before switching. Wait for XBPS and synchronization to finish before editing the file.
 
@@ -97,7 +103,7 @@ sudo unlink /usr/local/sbin/skwd-xbps-sync
 
 Restore the previous coordinated package set from a verified local snapshot. Authenticate its signed manifest and package signatures when available. For the historical beta29_1 backup, match the whole backup against its original trusted manifest. Keep the current snapshot.
 
-**Close Skwd first**, and turn off whatever restarts it. Programs of two versions do not work together. This also makes a separate copy of your present data:
+**Turn off whatever restarts Skwd, but leave Skwd running.** The helper needs it to find your directories. This command closes Skwd and makes a separate copy of your present data:
 
 ```sh
 python3 ~/skwd-data.py backup
@@ -150,7 +156,7 @@ Put the name you chose in place of `BACKUP`:
 python3 ~/skwd-data.py restore ~/BACKUP
 ```
 
-It returns every directory to its original place and keeps the present data beside it, under a name that ends in `.before-restore-` and the date.
+The directories, and any links that lead to them, must be as they were when you made the backup. Otherwise the helper says what differs and changes nothing. It returns every directory to its original place and keeps the present data beside it, under a name that ends in `.before-restore-` and the date.
 
 The repository still offers the newer version, so the next `xbps-install -Su` would install it again. To stay on the old one, hold the packages, adding `skwd-lens-local` if you have it:
 
@@ -171,6 +177,7 @@ If older packages need unsupported system library versions, recover from a known
 - **Trust or integrity check fails:** Stop before installation. Recheck the production fingerprints independently and download the exact versioned snapshot again.
 - **A system library is missing:** Inspect the XBPS dry run and resolve the dependency from a trusted official Void repository. Keep the installed Skwd packages at the same revision.
 - **Wall opens without a catalogue:** Run `skwd-helm list --json` in the same graphical session as Deck. Check that the daemon and picker use the same user and session. Keep one daemon per session.
+- **A record is missing after the update to 1.0.1:** Deck keeps the newest copy of each record and sets older ones aside. Look for files with `.superseded-` in their name in Skwd's cache and state directories.
 - **Wall fails to open its surface:** Check your Wayland session and working Vulkan driver. The verified graphical coverage is Niri/Wayland with NVIDIA RTX 4060 Ti.
 - **Report a Void packaging issue:** Include package versions, XBPS version, compositor, GPU and driver, and the failing command. Redact credentials and personal paths. [Issue tracker](https://github.com/SirOtter0/skwd-void-repo/issues)
 

@@ -209,6 +209,104 @@ class UserData(unittest.TestCase):
             with self.assertRaises(data.Failure):
                 data.backup(self.out)
 
+    def test_absent_directory_that_became_a_link(self):
+        """It must not hide the saved directory that it now leads to."""
+        cache = self.home / ".cache/skwd-wall-v2"
+        self.write(cache / "history.json", "[1]")
+        archive = self.saved()
+        state = self.home / ".local/state/skwd-wall-v2"
+        state.parent.mkdir(parents=True)
+        for target in (cache, self.root / "unrelated"):
+            self.write(target / "history.json", "[2]")
+            state.symlink_to(target)
+            with self.assertRaises(data.Failure):
+                data.restore(archive)
+            self.assertEqual((target / "history.json").read_text(), "[2]")
+            state.unlink()
+        data.restore(archive)
+        self.assertEqual((cache / "history.json").read_text(), "[1]")
+
+    def test_two_names_of_one_directory(self):
+        """The second name is not a root of its own, but it must not change either."""
+        cache, state = self.home / ".cache/skwd-wall-v2", self.home / ".local/state/skwd-wall-v2"
+        self.write(cache / "history.json", "[1]")
+        state.parent.mkdir(parents=True)
+        state.symlink_to(cache)
+        archive = self.saved()
+        state.unlink()
+        self.write(state / "history.json", "[2]")
+        with self.assertRaises(data.Failure):
+            data.restore(archive)
+        self.assertEqual((state / "history.json").read_text(), "[2]")
+
+    def test_parent_of_a_link(self):
+        """Skwd reaches disk/cache through this path, not home/cache."""
+        (self.root / "disk/profile").mkdir(parents=True)
+        (self.home / "fast").symlink_to(self.root / "disk/profile")
+        self.environment["SKWD_WALL_V2_CACHE"] = str(self.home / "fast/../cache")
+        with self.assertRaises(data.Failure):
+            data.backup(self.out)
+        used = self.write(self.root / "disk/cache/history.json", "[1]")
+        other = self.write(self.home / "cache/history.json", "other")
+        archive = self.saved()
+        used.write_text("[2]")
+        data.restore(archive)
+        self.assertEqual((used.read_text(), other.read_text()), ("[1]", "other"))
+
+    def test_only_the_settings_file_of_skwd(self):
+        """A project in the cache can hold a link of the same name."""
+        outside = self.write(self.root / "other/config.json", "before")
+        self.write(self.home / ".config/skwd-wall-v2/config.json", "{}")
+        link = self.home / ".cache/skwd-wall-v2/project/config.json"
+        link.parent.mkdir(parents=True)
+        link.symlink_to(outside)
+        archive = self.saved()
+        outside.write_text("after")
+        data.restore(archive)
+        self.assertEqual(outside.read_text(), "after")
+
+    def test_settings_link_through_a_moved_directory(self):
+        first, second = self.write(self.root / "a/skwd.json", "a1"), self.write(self.root / "b/skwd.json", "b1")
+        (self.root / "dotfiles").symlink_to(self.root / "a")
+        link = self.home / ".config/skwd-wall-v2/config.json"
+        link.parent.mkdir(parents=True)
+        first.write_text('{"a": 1}')
+        link.symlink_to(self.root / "dotfiles/skwd.json")
+        archive = self.saved()
+        first.write_text("a2")
+        (self.root / "dotfiles").unlink()
+        (self.root / "dotfiles").symlink_to(self.root / "b")
+        before = sorted(map(str, self.root.rglob("*")))
+        with self.assertRaises(data.Failure):
+            data.restore(archive)
+        self.assertEqual((first.read_text(), second.read_text()), ("a2", "b1"))
+        self.assertEqual(sorted(map(str, self.root.rglob("*"))), before)
+
+    def test_settings_link_without_target(self):
+        link = self.home / ".config/skwd-wall-v2/config.json"
+        link.parent.mkdir(parents=True)
+        link.symlink_to(self.root / "nowhere")
+        with self.assertRaises(data.Failure):
+            data.backup(self.out)
+
+    def test_without_a_daemon(self):
+        settings = self.write(self.home / ".config/skwd-wall-v2/config.json", "{}")
+        with mock.patch.object(data, "daemon_environments", lambda: []), \
+                mock.patch.dict(os.environ, self.environment, clear=True):
+            with self.assertRaises(data.Failure):
+                data.backup(self.out)
+            self.assertEqual(list(self.out.iterdir()), [])
+            data.backup(self.out, this_shell=True)
+        settings.write_text('{"new": 1}')
+        data.restore(next(self.out.iterdir()))
+        self.assertEqual(settings.read_text(), "{}")
+
+    def test_file_in_the_way_stops_the_backup(self):
+        self.write(self.home / ".config/skwd-wall-v2/config.json", "{}")
+        self.write(self.home / ".local/state", "a file")
+        with self.assertRaises(OSError):
+            data.backup(self.out)
+
     def test_nothing_to_save(self):
         with self.assertRaises(data.Failure):
             data.backup(self.out)

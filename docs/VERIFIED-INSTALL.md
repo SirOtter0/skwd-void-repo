@@ -36,7 +36,7 @@ sudo xbps-install -i -R /var/lib/skwd-xbps/current -S
 sudo xbps-install -n -R /var/lib/skwd-xbps/current skwd-wall-v2-local skwd-deck-local skwd-lens-local skwd-paper-local
 ```
 
-Review the dry run, then install the four packages and check the package database.
+If an earlier version is installed, [close Skwd and back up your data](USERS.md#update-from-beta29-to-101) now. Review the dry run, then install the four packages and check the package database.
 
 ```sh
 sudo xbps-install -R /var/lib/skwd-xbps/current skwd-wall-v2-local skwd-deck-local skwd-lens-local skwd-paper-local
@@ -74,6 +74,8 @@ Running `xbps-install -Su` alone still updates Void and can install Skwd version
 <a name="advanced-verified-installation"></a>
 
 ## Advanced manual verification
+
+**If Skwd is already installed, close it before you install the packages below.** From beta29, [back up your data as well](USERS.md#update-from-beta29-to-101), steps 1 to 3. Programs of two versions do not work together.
 
 Use Bash, XBPS, curl, OpenSSL and the Void CA bundle. The commands below use `sudo` for package operations. If you administer Void through a root shell, run the marked package commands there with the same verified absolute path. Use trusted official Void repositories to install missing tools:
 
