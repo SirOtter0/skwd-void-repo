@@ -38,6 +38,13 @@ class NativePagesTests(unittest.TestCase):
         self.assertEqual(len(list(self.site.glob("*.xbps"))), 2)
         self.assertEqual(len(list(self.site.glob("*.sig2"))), 2)
 
+    def test_stable_release_follows_retained_betas(self):
+        self.put_policy("1.0.0beta29_2", "1.0.0beta29_3", "1.0.1_1")
+        with patch.dict(build.__globals__, stage_release=self.stage):
+            build(self.policy, self.site, None)
+        self.assertEqual((self.site / "x86_64-repodata").read_text(), "1.0.1_1")
+        self.assertEqual(len(list(self.site.glob("*.xbps"))), 3)
+
     def test_incomplete_release_never_creates_site(self):
         self.put_policy("1.0.0beta29_2", "1.0.0beta29_3")
 
@@ -52,7 +59,8 @@ class NativePagesTests(unittest.TestCase):
         self.assertFalse(self.site.exists())
 
     def test_rejects_unordered_or_duplicate_policy(self):
-        for versions in (("1.0.0beta29_3", "1.0.0beta29_2"), ("1.0.0beta29_2",) * 2):
+        for versions in (("1.0.0beta29_3", "1.0.0beta29_2"), ("1.0.0beta29_2",) * 2,
+                         ("1.0.1_1", "1.0.0beta29_3")):
             with self.subTest(versions=versions):
                 self.put_policy(*versions)
                 with self.assertRaisesRegex(ValueError, "increasing order"):

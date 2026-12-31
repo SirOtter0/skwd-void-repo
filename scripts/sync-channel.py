@@ -30,6 +30,19 @@ INDEX = "x86_64-repodata"
 MAX_AGE = 90 * 86400
 
 
+def release_identity(version):
+    """Return the sort key and release tag of a beta (1.0.0betaN_M) or stable (X.Y.Z_M) version."""
+    number = r"(0|[1-9][0-9]*)"
+    revision = r"_([1-9][0-9]*)"
+    if match := re.fullmatch(r"1\.0\.0beta([1-9][0-9]*)" + revision, version, re.ASCII):
+        beta, build = map(int, match.groups())
+        return (1, 0, 0, 0, beta, build), f"xbps-beta{beta}_{build}"
+    if match := re.fullmatch(rf"{number}\.{number}\.{number}" + revision, version, re.ASCII):
+        major, minor, patch, build = map(int, match.groups())
+        return (major, minor, patch, 1, 0, build), f"xbps-{version}"
+    raise ValueError(f"Invalid release version: {version}")
+
+
 def run(*argv):
     return subprocess.check_output(argv)
 
@@ -91,8 +104,7 @@ def read_channel(stage):
         (stage / name).write_bytes(base64.b64decode(envelope[field], validate=True))
     metadata = json.loads((stage / "channel.payload").read_bytes())
     version = metadata["version"]
-    match = re.fullmatch(r"1\.0\.0beta([0-9]+)_([1-9][0-9]*)", version)
-    if not match or metadata["tag"] != "xbps-beta" + "_".join(match.groups()):
+    if metadata["tag"] != release_identity(version)[1]:
         raise ValueError("Invalid release version or tag")
     origin = f"{RELEASES}/{metadata['tag']}"
     key = stage / "xbps-public.pem"
