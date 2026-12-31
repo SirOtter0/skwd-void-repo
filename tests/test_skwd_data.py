@@ -1,8 +1,11 @@
-"""Tests for the user data helper. They run in a private /proc view with invented homes."""
+"""Tests for the user data helper, with invented homes and stand-ins for Skwd's programs."""
 import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -22,8 +25,8 @@ class UserData(unittest.TestCase):
         self.out = self.root / "out"
         self.out.mkdir()
         self.environment = {"HOME": str(self.home)}
-        for name, value in (("stop", lambda: None), ("session_environment", lambda: self.environment),
-                            ("print", lambda *a: None)):
+        for name, value in (("stop", lambda: None), ("still_stopped", lambda: None),
+                            ("daemon_environments", lambda: [self.environment]), ("print", lambda *a: None)):
             patch = mock.patch.object(data, name, value, create=True)
             patch.start()
             self.addCleanup(patch.stop)
@@ -98,9 +101,130 @@ class UserData(unittest.TestCase):
         with self.assertRaises(data.Failure):
             data.backup(self.out)
 
+    def test_restore_ignores_the_present_shell(self):
+        """After a rollback no daemon runs, and a console may not know the session's directories."""
+        custom = self.root / "conf"
+        self.environment["SKWD_WALL_V2_CONFIG"] = str(custom)
+        self.write(custom / "config.json", '{"old": 1}')
+        archive = self.saved()
+        other = self.write(self.home / ".config/skwd-wall-v2/config.json", "not in the backup")
+        self.environment = {"HOME": "/nonexistent"}
+        self.write(custom / "config.json", '{"new": 1}')
+        data.restore(archive)
+        self.assertEqual((custom / "config.json").read_text(), '{"old": 1}')
+        self.assertEqual(other.read_text(), "not in the backup")
+
+    def test_unused_cache_setting_is_left_alone(self):
+        shared = self.root / "shared"
+        self.write(shared / "file", "someone else's")
+        self.environment["SKWD_WALL_V2_CACHE"] = str(self.root / "cache")
+        self.write(self.root / "cache/history.json", "[1]")
+        self.write(self.home / ".config/skwd-wall-v2/config.json", json.dumps({"paths": {"cache": str(shared)}}))
+        data.restore(self.saved())
+        self.assertEqual((shared / "file").read_text(), "someone else's")
+
+    def test_linked_directory(self):
+        first, second = self.root / "profile-a", self.root / "profile-b"
+        self.write(first / "config.json", '{"a": 1}')
+        self.write(second / "config.json", '{"b": 1}')
+        link = self.home / ".config/skwd-wall-v2"
+        link.parent.mkdir()
+        link.symlink_to(first)
+        archive = self.saved()
+        self.write(first / "config.json", '{"changed": 1}')
+        data.restore(archive)
+        self.assertEqual((link / "config.json").read_text(), '{"a": 1}')
+        link.unlink()
+        link.symlink_to(second)
+        with self.assertRaises(data.Failure):
+            data.restore(archive)
+        self.assertEqual((link / "config.json").read_text(), '{"b": 1}')
+
+    def test_linked_database_is_refused(self):
+        real = self.write(self.root / "elsewhere/wall.sqlite", "db")
+        link = self.home / ".local/share/skwd-wall-v2/wall.sqlite"
+        link.parent.mkdir(parents=True)
+        link.symlink_to(real)
+        with self.assertRaises(data.Failure):
+            data.backup(self.out)
+        self.assertEqual(list(self.out.iterdir()), [])
+
+    def test_other_links_keep_their_target(self):
+        outside = self.write(self.root / "notes", "before")
+        self.write(self.home / ".cache/skwd-wall-v2/a", "a")
+        (self.home / ".cache/skwd-wall-v2/link").symlink_to(outside)
+        archive = self.saved()
+        outside.write_text("after")
+        data.restore(archive)
+        self.assertEqual(outside.read_text(), "after")
+
+    def test_unreachable_directory_stops_the_backup(self):
+        self.write(self.home / ".config/skwd-wall-v2/config.json", "{}")
+        locked = self.root / "locked"
+        self.write(locked / "state/history.json", "[]")
+        self.environment["SKWD_WALL_V2_STATE"] = str(locked / "state")
+        locked.chmod(0)
+        self.addCleanup(locked.chmod, 0o700)
+        with self.assertRaises(PermissionError):
+            data.backup(self.out)
+        self.assertEqual(list(self.out.iterdir()), [])
+
+    def test_failed_restore_puts_everything_back(self):
+        settings = self.write(self.home / ".config/skwd-wall-v2/config.json", '{"old": 1}')
+        real = self.write(self.home / "dotfiles/skwd.json", '{"old": 1}')
+        settings.unlink()
+        settings.symlink_to(real)
+        self.write(self.home / ".cache/skwd-wall-v2/history.json", "[1]")
+        archive = self.saved()
+        real.write_text('{"new": 1}')
+        self.write(self.home / ".cache/skwd-wall-v2/history.json", "[2]")
+        before = sorted(map(str, self.root.rglob("*")))
+        rename, calls = Path.rename, []
+
+        def flaky(path, target):
+            calls.append(path)
+            if len(calls) == failing:
+                raise OSError("disk trouble")
+            return rename(path, target)
+
+        for failing in range(1, 7):
+            calls.clear()
+            with mock.patch.object(Path, "rename", flaky), self.assertRaises(OSError):
+                data.restore(archive)
+            self.assertEqual(sorted(map(str, self.root.rglob("*"))), before, failing)
+            self.assertEqual(real.read_text(), '{"new": 1}')
+            self.assertEqual((self.home / ".cache/skwd-wall-v2/history.json").read_text(), "[2]")
+
+    def test_scene_settings(self):
+        scene = self.write(self.home / ".local/state/skwd-paper/scene-storage/x/global.json", "{}")
+        archive = self.saved()
+        scene.write_text('{"new": 1}')
+        data.restore(archive)
+        self.assertEqual(scene.read_text(), "{}")
+
+    def test_two_different_daemons(self):
+        other = {"HOME": str(self.home), "XDG_CACHE_HOME": str(self.root / "other")}
+        self.write(self.home / ".config/skwd-wall-v2/config.json", "{}")
+        with mock.patch.object(data, "daemon_environments", lambda: [self.environment, other]):
+            with self.assertRaises(data.Failure):
+                data.backup(self.out)
+
     def test_nothing_to_save(self):
         with self.assertRaises(data.Failure):
             data.backup(self.out)
+
+
+class Processes(unittest.TestCase):
+    """Real processes under Skwd's names, in a private process namespace so that a real Skwd is never touched."""
+
+    @unittest.skipUnless(shutil.which("bwrap"), "needs Bubblewrap")
+    def test_stop_and_daemon_choice(self):
+        script = Path(__file__).with_name("skwd-data-processes.py")
+        result = subprocess.run(
+            ["bwrap", "--unshare-all", "--die-with-parent", "--ro-bind", "/", "/", "--proc", "/proc", "--dev", "/dev",
+             "--tmpfs", "/tmp", "--clearenv", "--setenv", "PATH", "/usr/bin", "--setenv", "HOME", "/tmp",
+             sys.executable, str(script), str(Path(data.__file__))], capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":
