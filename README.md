@@ -73,7 +73,7 @@ The packages do not configure session startup.
 
 ## Updating
 
-**If you come from beta29, [close Skwd and back up your data first](docs/USERS.md#update-from-beta29-to-101).** Then:
+**If you come from beta29, [close Skwd and back up your data first](docs/USERS.md#update-from-beta29-to-101).** Close Skwd, update and start it again:
 
 ```sh
 sudo xbps-install -Su

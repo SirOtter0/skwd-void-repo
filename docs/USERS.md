@@ -8,7 +8,9 @@ Start Skwd-wall as your desktop user. If Deck is already running in the session,
 
 The [recommended native installation](INSTALLATION.md#install-with-native-xbps) uses the public repository. The [authenticated channel](VERIFIED-INSTALL.md#authenticated-installation) adds signed index and freshness checks. The [advanced manual procedure](VERIFIED-INSTALL.md#advanced-manual-verification) verifies a versioned release directly.
 
-Native users update with `sudo xbps-install -Su`. XBPS resolves the exact Wall dependencies for Deck and Paper and updates Lens if it is installed. For authenticated users, run:
+**Do you still have beta29?** [Follow these steps instead](#update-from-beta29-to-101) for the update to 1.0.1.
+
+Close Skwd before each update, and start it again afterwards: programs of two versions do not work together. Native users update with `sudo xbps-install -Su`. XBPS resolves the exact Wall dependencies for Deck and Paper and updates Lens if it is installed. For authenticated users, run:
 
 ```sh
 sudo /usr/local/sbin/skwd-xbps-sync && sudo xbps-install -Su
@@ -25,24 +27,32 @@ Programs of the two versions do not work together, and version 1.0.1 moves the w
 ```bash
 curl -q --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
     'https://raw.githubusercontent.com/SirOtter0/skwd-void-repo/main/scripts/skwd-data.py' --output ~/skwd-data.py &&
-printf '%s  %s\n' '399312b27c5a0e04895a67f3f4e3de5fc4b03256c1ae2e4af5a2dbb7d9e4817d' ~/skwd-data.py | sha256sum --strict -c -
+printf '%s  %s\n' '94249a6646e924338dc88785bd8187804185ae373ee294f1bc39871c073a881c' ~/skwd-data.py | sha256sum --strict -c -
 ```
 
-**2. Close Skwd and save your data.** Run this as your desktop user while Skwd is running, so that it can see which directories Skwd uses:
+**2. Turn off whatever restarts Skwd**, if you set that up, but leave Skwd running. For a runit service of yours, use `sv once` with its directory. In a script with a loop, remove the loop. A line that only starts Skwd at login can stay.
+
+**3. Close Skwd and save your data.** Run this as your desktop user while Skwd is running, so that it can see which directories Skwd uses:
 
 ```sh
 python3 ~/skwd-data.py backup
 ```
 
-It closes Wall, the daemon, Paper and its renderers. Then it writes a new file, `~/skwd-backup-….tar.gz`, and checks it. If it says that something keeps restarting, stop whatever starts Skwd in your session, or log out and do this from a text console. Your wallpaper folders are not included.
+It closes Wall, the daemon, Paper and its renderers. Then it writes a new archive in your home and checks it. **Note the file name in its last line**: this is the copy that takes you back to beta29. The lines above it list what it holds. Your wallpaper folders, the Lens and drawing models, and most files that you linked from elsewhere are not included.
 
-**3. Update before you open Skwd again.** If you use the authenticated channel, [renew its helper first](VERIFIED-INSTALL.md#renew-the-helper).
+**4. Update before you open Skwd again.** If you use the authenticated channel, [renew its helper first](VERIFIED-INSTALL.md#renew-the-helper). Do not log out in between if your session starts Skwd.
 
 ```sh
 sudo xbps-install -Su
 ```
 
-**4. Start Skwd** as usual. XBPS also installs `DirectXShaderCompiler` from the official Void repository. Paper uses it for Wallpaper Engine scenes.
+With the authenticated channel, use this instead:
+
+```sh
+sudo /usr/local/sbin/skwd-xbps-sync && sudo xbps-install -Su
+```
+
+**5. Start Skwd** as usual, and turn on again what you turned off (`sv up` for a runit service). XBPS also installs `DirectXShaderCompiler` from the official Void repository. Paper uses it for Wallpaper Engine scenes.
 
 ## Switching repository methods
 
@@ -87,7 +97,7 @@ sudo unlink /usr/local/sbin/skwd-xbps-sync
 
 Restore the previous coordinated package set from a verified local snapshot. Authenticate its signed manifest and package signatures when available. For the historical beta29_1 backup, match the whole backup against its original trusted manifest. Keep the current snapshot.
 
-**Close Skwd first.** Programs of two versions do not work together. This also backs up your present data:
+**Close Skwd first**, and turn off whatever restarts it. Programs of two versions do not work together. This also makes a separate copy of your present data:
 
 ```sh
 python3 ~/skwd-data.py backup
@@ -128,13 +138,31 @@ done
 sudo xbps-pkgdb -a
 ```
 
-Package rollback leaves your user data in place. Favourites and settings that both versions know keep working. To get back the wallpaper history, monitor state and exact settings you had before 1.0.1, restore your backup before you start Skwd:
+Package rollback leaves your user data in place. Favourites and settings that both versions know keep working. To get back the wallpaper history, monitor state and exact settings you had before 1.0.1, restore the backup **that you made before updating to 1.0.1**, before you start Skwd. It is not the newest one if you made another just now. The names hold the date and time:
 
 ```sh
-python3 ~/skwd-data.py restore ~/skwd-backup-….tar.gz
+ls ~/skwd-backup-*.tar.gz
+```
+
+Put the name you chose in place of `BACKUP`:
+
+```sh
+python3 ~/skwd-data.py restore ~/BACKUP
 ```
 
 It returns every directory to its original place and keeps the present data beside it, under a name that ends in `.before-restore-` and the date.
+
+The repository still offers the newer version, so the next `xbps-install -Su` would install it again. To stay on the old one, hold the packages, adding `skwd-lens-local` if you have it:
+
+```sh
+sudo xbps-pkgdb -m hold skwd-wall-v2-local skwd-deck-local skwd-paper-local
+```
+
+To accept updates again, use `-m unhold` with the same names. If a version was withdrawn, first check that the corrected one is really on offer. With the authenticated channel, synchronize without errors before you check:
+
+```sh
+sudo xbps-query -R -p pkgver skwd-wall-v2-local
+```
 
 If older packages need unsupported system library versions, recover from a known-good system or VM snapshot.
 

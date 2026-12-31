@@ -51,18 +51,19 @@ The helper uses the production fingerprints listed in [Advanced manual verificat
 
 The helper installed with beta29_2 or beta29_3 accepts only beta version numbers. With the 1.0.1_1 channel it stops with `Invalid release version or tag` and keeps your installed version and snapshot. Nothing is lost, but you receive no Skwd updates until you renew it.
 
-Run the first block of [Authenticated installation](#authenticated-installation) again to download and check the new helper. Then, in the same shell, replace the old one and update:
+Run the first block of [Authenticated installation](#authenticated-installation) again to download and check the new helper. Then, in the same shell, replace the old one:
 
 ```bash
 sudo install -o root -g root -m 0755 "$stage/skwd-xbps-sync" /usr/local/sbin/skwd-xbps-sync
-sudo /usr/local/sbin/skwd-xbps-sync && sudo xbps-install -Su
 ```
+
+This changes no package. Before the update itself, [close Skwd and back up your data](USERS.md#update-from-beta29-to-101). Then [synchronize and update](#updating-the-authenticated-channel).
 
 The repository registration, the accepted key and the earlier snapshots stay as they are. Native XBPS users do not need this step.
 
 ### Updating the authenticated channel
 
-Back up your Skwd data and retain the previous verified snapshot. Synchronize Skwd before the usual Void update.
+[Close Skwd and back up your data](USERS.md#installation-and-updates), and retain the previous verified snapshot. Synchronize Skwd before the usual Void update.
 
 ```sh
 sudo /usr/local/sbin/skwd-xbps-sync && sudo xbps-install -Su
