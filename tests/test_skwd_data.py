@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -25,6 +26,9 @@ class UserData(unittest.TestCase):
         self.out = self.root / "out"
         self.out.mkdir()
         self.environment = {"HOME": str(self.home)}
+        for patch in (mock.patch.dict(os.environ, {"HOME": str(self.home), "PATH": os.defpath}, clear=True),):
+            patch.start()
+            self.addCleanup(patch.stop)
         for name, value in (("stop", lambda: None), ("still_stopped", lambda: None),
                             ("daemon_environments", lambda: [self.environment]), ("print", lambda *a: None)):
             patch = mock.patch.object(data, name, value, create=True)
@@ -37,8 +41,8 @@ class UserData(unittest.TestCase):
         path.write_text(content)
         return path
 
-    def saved(self):
-        data.backup(self.out)
+    def saved(self, *mine):
+        data.backup(self.out, mine)
         return max(self.out.iterdir(), key=lambda path: path.stat().st_mtime_ns)
 
     def test_custom_directories_return_to_their_place(self):
@@ -49,11 +53,11 @@ class UserData(unittest.TestCase):
         self.write(cache / "history.json", "[1]")
         self.write(self.home / ".cache/skwd-wall-v2/thumbs/a", "thumb")
         self.write(self.root / "share/skwd-wall-v2/wall.sqlite", "db4")
-        archive = self.saved()
+        archive = self.saved(config, state, cache)
         self.write(state / "history.json", "[2]")
         self.write(self.root / "share/skwd-wall-v2/wall.sqlite", "db5")
         (cache / "history.json").unlink()
-        data.restore(archive)
+        data.restore(archive, [config, state, cache])
         self.assertEqual((cache / "history.json").read_text(), "[1]")
         self.assertEqual((self.root / "share/skwd-wall-v2/wall.sqlite").read_text(), "db4")
         self.assertEqual((self.home / ".cache/skwd-wall-v2/thumbs/a").read_text(), "thumb")
@@ -106,11 +110,11 @@ class UserData(unittest.TestCase):
         custom = self.root / "conf"
         self.environment["SKWD_WALL_V2_CONFIG"] = str(custom)
         self.write(custom / "config.json", '{"old": 1}')
-        archive = self.saved()
+        archive = self.saved(custom)
         other = self.write(self.home / ".config/skwd-wall-v2/config.json", "not in the backup")
         self.environment = {"HOME": "/nonexistent"}
         self.write(custom / "config.json", '{"new": 1}')
-        data.restore(archive)
+        data.restore(archive, [custom])
         self.assertEqual((custom / "config.json").read_text(), '{"old": 1}')
         self.assertEqual(other.read_text(), "not in the backup")
 
@@ -120,7 +124,7 @@ class UserData(unittest.TestCase):
         self.environment["SKWD_WALL_V2_CACHE"] = str(self.root / "cache")
         self.write(self.root / "cache/history.json", "[1]")
         self.write(self.home / ".config/skwd-wall-v2/config.json", json.dumps({"paths": {"cache": str(shared)}}))
-        data.restore(self.saved())
+        data.restore(self.saved(self.root / "cache"), [self.root / "cache"])
         self.assertEqual((shared / "file").read_text(), "someone else's")
 
     def test_linked_directory(self):
@@ -130,14 +134,14 @@ class UserData(unittest.TestCase):
         link = self.home / ".config/skwd-wall-v2"
         link.parent.mkdir()
         link.symlink_to(first)
-        archive = self.saved()
+        archive = self.saved(first)
         self.write(first / "config.json", '{"changed": 1}')
-        data.restore(archive)
+        data.restore(archive, [first, second])
         self.assertEqual((link / "config.json").read_text(), '{"a": 1}')
         link.unlink()
         link.symlink_to(second)
         with self.assertRaises(data.Failure):
-            data.restore(archive)
+            data.restore(archive, [first, second])
         self.assertEqual((link / "config.json").read_text(), '{"b": 1}')
 
     def test_linked_database_is_refused(self):
@@ -245,12 +249,12 @@ class UserData(unittest.TestCase):
         (self.home / "fast").symlink_to(self.root / "disk/profile")
         self.environment["SKWD_WALL_V2_CACHE"] = str(self.home / "fast/../cache")
         with self.assertRaises(data.Failure):
-            data.backup(self.out)
+            data.backup(self.out, [self.root / "disk/cache"])
         used = self.write(self.root / "disk/cache/history.json", "[1]")
         other = self.write(self.home / "cache/history.json", "other")
-        archive = self.saved()
+        archive = self.saved(self.root / "disk/cache")
         used.write_text("[2]")
-        data.restore(archive)
+        data.restore(archive, [self.root / "disk/cache"])
         self.assertEqual((used.read_text(), other.read_text()), ("[1]", "other"))
 
     def test_only_the_settings_file_of_skwd(self):
@@ -358,9 +362,9 @@ class UserData(unittest.TestCase):
             settings.write_text(json.dumps({"paths": {"cache": str(second)}}))
 
         with mock.patch.object(data, "stop", stop):
-            archive = self.saved()
+            archive = self.saved(first, second)
         used.write_text("[3]")
-        data.restore(archive)
+        data.restore(archive, [second])
         self.assertEqual(used.read_text(), "[2]")
 
     def test_archive_link_that_the_system_cannot_follow(self):
@@ -381,29 +385,93 @@ class UserData(unittest.TestCase):
 
     def test_directory_shared_with_other_programs(self):
         """A restore replaces whole directories, so each one must belong to Skwd alone."""
-        self.write(self.home / ".config/user-dirs.dirs", 'XDG_PICTURES_DIR="$HOME/Im\u00e1genes"\n# x\nXDG_MUSIC_DIR="$HOME/"\n')
+        self.write(self.home / ".config/user-dirs.dirs", 'XDG_PICTURES_DIR="$HOME/Im\u00e1genes"\n# x\nXDG_MUSIC_DIR="$HOME/"\n'
+                   'XDG_VIDEOS_DIR = "$HOME/Art\\$2027"\n')
         link = self.root / "link"
         link.symlink_to(self.home / ".config")
         for name, path in (("SKWD_WALL_V2_CONFIG", self.home / ".config"), ("SKWD_WALL_V2_CONFIG", link),
                            ("SKWD_WALL_V2_STATE", self.home / ".local/state"), ("SKWD_WALL_V2_CACHE", self.home / ".local"),
-                           ("SKWD_WALL_V2_CACHE", self.home / "Im\u00e1genes"), ("SKWD_WALL_V2_CACHE", self.root / "xdg"),
+                           ("SKWD_WALL_V2_CACHE", self.home / "Im\u00e1genes"), ("SKWD_WALL_V2_CACHE", self.home / "Art$2027"),
+                           ("SKWD_WALL_V2_CACHE", self.home / "Documents"), ("SKWD_WALL_V2_CACHE", self.root / "xdg"),
                            ("SKWD_WALL_V2_CACHE", self.home / "Pictures/Wallpapers"), ("SKWD_WALL_V2_CACHE", "/var/tmp")):
             with self.subTest(name=name, path=path):
                 environment = {"HOME": str(self.home), "XDG_DATA_HOME": str(self.root / "xdg"), name: str(path)}
                 with self.assertRaisesRegex(data.Failure, "other programs|wallpaper folder"):
                     data.directories(environment)
-                self.assertEqual(list(self.out.iterdir()), [])
 
     def test_cache_that_holds_wallpapers(self):
         settings = self.home / ".config/skwd-wall-v2/config.json"
         for paths, library in (({"cache": "~/w"}, {"folders": ["~/w/mine"]}), ({"cache": "~/w", "wallpaper": "~/w"}, {}),
-                               ({"cache": "~/w", "videoWallpaper": "~/w/v"}, {})):
+                               ({"cache": "~/w", "videoWallpaper": "~/w/v"}, {}), ({"cache": "~/w", "steamWorkshop": "~/w"}, {}),
+                               ({"cache": "~/w"}, {"folders": ["w"]}), ({"cache": "~/w"}, {"folders": ["~/gone/../w"]})):
             with self.subTest(paths=paths, library=library):
                 self.write(settings, json.dumps({"paths": paths, "library": library}))
                 with self.assertRaisesRegex(data.Failure, "wallpaper folder"):
-                    data.backup(self.out)
+                    data.backup(self.out, [self.home / "w"])  # Not even then.
         self.write(settings, json.dumps({"paths": {"cache": "~/w/cache", "wallpaper": "~/w"}, "library": {"folders": [3, ""]}}))
-        data.backup(self.out)  # A directory of its own inside a wallpaper folder is fine.
+        data.backup(self.out, [self.home / "w/cache"])  # A directory of its own inside a wallpaper folder is fine.
+
+    def test_directory_with_another_name(self):
+        """Only the owner knows what it holds, so nothing happens until they say that only Skwd uses it."""
+        cache = self.home / "Trips"
+        self.write(cache / "beach.jpg", "a photograph")
+        self.write(self.home / ".config/skwd-wall-v2/config.json", json.dumps({"paths": {"cache": "~/Trips"}}))
+        stopped = mock.Mock()
+        with mock.patch.object(data, "stop", stopped), self.assertRaisesRegex(data.Failure, f"--mine {cache}"):
+            data.backup(self.out)
+        stopped.assert_not_called()  # Skwd must still run for the second attempt.
+        self.assertEqual(list(self.out.iterdir()), [])
+        archive = self.saved(cache)
+        with mock.patch.object(data, "stop", stopped), self.assertRaisesRegex(data.Failure, f"--mine {cache}"):
+            data.restore(archive)
+        stopped.assert_not_called()
+        data.restore(archive, [cache])
+
+    def test_directory_that_got_another_use(self):
+        settings, media = self.home / ".config/skwd-wall-v2/config.json", self.home / "Media"
+        self.write(settings, json.dumps({"paths": {"cache": "~/Media"}}))
+        self.write(media / "history.json", "[1]")
+        archive = self.saved(media)
+        (media / "history.json").unlink()
+        new = self.write(media / "new.jpg", "a wallpaper")
+        for content in ({"library": {"folders": ["~/Media"]}}, {"paths": {"wallpaper": "Media"}}):
+            self.write(settings, json.dumps(content))
+            with self.subTest(content=content), self.assertRaisesRegex(data.Failure, "wallpaper folder"):
+                data.restore(archive, [media])
+            self.assertEqual((new.read_text(), json.loads(settings.read_text())), ("a wallpaper", content))
+
+    def test_absent_directory_that_got_another_use(self):
+        pictures = self.home / "Fotos"
+        self.write(self.home / ".config/skwd-wall-v2/config.json", json.dumps({"paths": {"cache": "~/Fotos"}}))
+        archive = self.saved(pictures)
+        new = self.write(pictures / "new.jpg", "a photograph")
+        self.write(self.home / ".config/user-dirs.dirs", 'XDG_PICTURES_DIR="$HOME/Fotos"\n')
+        with self.assertRaisesRegex(data.Failure, "other programs"):
+            data.restore(archive, [pictures])
+        self.assertEqual(new.read_text(), "a photograph")
+
+    def test_damaged_settings(self):
+        settings = self.write(self.home / ".config/skwd-wall-v2/config.json", '{"good": 1}')
+        good = self.saved()
+        settings.write_text('{"paths": {"cac')
+        with self.assertRaisesRegex(data.Failure, "damaged"):
+            data.backup(self.out)
+        self.environment["SKWD_WALL_V2_CACHE"] = str(self.root / "skwd-wall-v2")
+        data.restore(self.saved())  # The variable tells where the cache is.
+        self.assertEqual(settings.read_text(), '{"paths": {"cac')
+        time.sleep(1.1)  # Restores are named by the second.
+        data.restore(good)
+        self.assertEqual(settings.read_text(), '{"good": 1}')
+
+    def test_locale_without_utf8(self):
+        settings = self.home / ".config/skwd-wall-v2/config.json"
+        self.write(settings, json.dumps({"paths": {"cache": "~/Im\u00e1genes"}}, ensure_ascii=False))
+        self.write(self.home / ".config/user-dirs.dirs", 'XDG_PICTURES_DIR="$HOME/Im\u00e1genes"\n')
+        # Only asks for the directories. A test must never run the real commands: they close the owner's own Skwd.
+        code = "import os, runpy, sys; runpy.run_path(sys.argv[1], run_name='helper')['directories'](dict(os.environ))"
+        result = subprocess.run([sys.executable, "-c", code, data.__file__], capture_output=True,
+                                env={"HOME": str(self.home), "LC_ALL": "C", "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"})
+        self.assertIn(b"also used by other programs", result.stderr)
 
     def test_empty_variable(self):
         """Deck then keeps its catalogue in the directory where it was started."""
@@ -438,6 +506,7 @@ class Random(unittest.TestCase):
         result = subprocess.run([sys.executable, str(script), str(Path(data.__file__)), "0", "500"],
                                 capture_output=True, text=True, timeout=300)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("'restored'", result.stdout)
 
 
 if __name__ == "__main__":

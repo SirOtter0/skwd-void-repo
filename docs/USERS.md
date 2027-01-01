@@ -29,7 +29,7 @@ Programs of the two versions do not work together, and version 1.0.1 moves the w
 ```bash
 curl -q --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
     'https://raw.githubusercontent.com/SirOtter0/skwd-void-repo/main/scripts/skwd-data.py' --output ~/skwd-data.py &&
-printf '%s  %s\n' '693bbae22a2b04556df47a0207b288c27b7d1ed53f2512eac1f8574424634d97' ~/skwd-data.py | sha256sum --strict -c -
+printf '%s  %s\n' '9ec8ed3e9658244de87762a415dfad22fedb7e22e8d7568e0e2e00abfb9b8c80' ~/skwd-data.py | sha256sum --strict -c -
 ```
 
 **2. Turn off whatever restarts Skwd**, if you set that up, but leave Skwd running. For a runit service of yours, use `sv once` with its directory. In a script with a loop, remove the loop. A line that only starts Skwd at login can stay.
@@ -42,7 +42,13 @@ python3 ~/skwd-data.py backup
 
 It closes Wall, the daemon, Paper and its renderers. Then it writes a new archive in your home and checks it. **Note the file name in its last line**: this is the copy that takes you back to beta29. The lines above it list what it holds. Your wallpaper folders, the Lens and drawing models, and most files that you linked from elsewhere are not included.
 
-Each of those directories must belong to Skwd alone, because a restore replaces all of it. If you chose one that other programs also use, or one that holds your wallpapers, the helper says so and saves nothing. Then give Skwd a directory of its own, or copy its files by hand.
+**If you chose other directories for Skwd**, such as your own cache folder, the helper names them and saves nothing until you confirm that only Skwd uses them. This matters because a restore replaces each directory as a whole. Check what they hold, and repeat the command as it tells you, for example:
+
+```sh
+python3 ~/skwd-data.py backup --mine ~/MY-CACHE
+```
+
+It always refuses the directories that it knows other programs use, such as `~/.config` or your pictures, and the ones that hold your wallpaper folders. It cannot know every other use. In that case give Skwd a directory of its own, or copy its files by hand.
 
 If Skwd is not running, the helper lists the directories that your terminal would give it and saves nothing. Start Skwd and repeat the command. If Skwd cannot start and the list is right, add `--this-shell`.
 
@@ -158,7 +164,7 @@ Put the name you chose in place of `BACKUP`:
 python3 ~/skwd-data.py restore ~/BACKUP
 ```
 
-The directories, and any links that lead to them, must be as they were when you made the backup. Otherwise the helper says what differs and changes nothing. It returns every directory to its original place and keeps the present data beside it, under a name that ends in `.before-restore-` and the date.
+The directories, and any links that lead to them, must be as they were when you made the backup. Otherwise the helper says what differs and changes nothing. It also changes nothing if one of them has another use now, for example if your old cache folder holds wallpapers today. If you confirmed directories with `--mine` for the backup, do it again here, after `restore` and the file name. The helper returns every directory to its original place and keeps the present data beside it, under a name that ends in `.before-restore-` and the date.
 
 The repository still offers the newer version, so the next `xbps-install -Su` would install it again. To stay on the old one, hold the packages, adding `skwd-lens-local` if you have it:
 
@@ -166,7 +172,13 @@ The repository still offers the newer version, so the next `xbps-install -Su` wo
 sudo xbps-pkgdb -m hold skwd-wall-v2-local skwd-deck-local skwd-paper-local
 ```
 
-To accept updates again, use `-m unhold` with the same names. If a version was withdrawn, first check that the corrected one is really on offer. With the authenticated channel, synchronize without errors before you check:
+To accept updates again, use `-m unhold` with the same names. If a version was withdrawn, first check that the corrected one is really on offer. With native XBPS, this reads the repository itself and not the copy on your disk:
+
+```sh
+xbps-query -M -R -p pkgver skwd-wall-v2-local
+```
+
+With the authenticated channel, synchronize without errors first, and then check:
 
 ```sh
 sudo xbps-query -R -p pkgver skwd-wall-v2-local

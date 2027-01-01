@@ -8,6 +8,7 @@
 Run it as your desktop user, not as root. Run "backup" while Skwd is running, because the running daemon tells
 which directories it uses. If Skwd cannot run, add --this-shell to use the directories that this shell's
 environment gives, after checking the list. A restore uses the directories recorded in the archive.
+Both commands refuse a directory that other programs are known to use. One without Skwd's name needs --mine DIRECTORY.
 Nothing is deleted: a restore renames the present data. The archive does not hold wallpaper folders, Lens and
 drawing models, or files outside Skwd's directories, except a linked config.json.
 """
@@ -18,6 +19,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import signal
 import stat
@@ -146,20 +148,28 @@ class Roots(dict):
     "places" also has the real directory behind every path, and "settings" the real path of the settings file."""
 
 
+def native(text):
+    """A path from a UTF-8 file, as the system calls of this locale need it."""
+    return os.fsdecode(text.encode("utf-8", "surrogateescape"))
+
+
 def shared(environment, home, settings):
-    """{real directory: why it cannot be Skwd's alone}. A restore replaces whole directories."""
-    others = "is also used by other programs"
-    found = {name: others for name in ("/tmp", "/var/tmp", f"{home}/Pictures", f"{home}/.local")}
+    """{real directory: why it cannot be Skwd's alone}, as far as this session's settings tell."""
+    others, holds = "is also used by other programs", "holds a wallpaper folder"
+    found = {name: others for name in ("/tmp", "/var/tmp", f"{home}/.local")}
+    found |= {f"{home}/{name}": others for name in ("Desktop", "Documents", "Downloads", "Music", "Pictures", "Public",
+                                                  "Templates", "Videos")}
     for variable, default in (("XDG_CONFIG_HOME", ".config"), ("XDG_CACHE_HOME", ".cache"),
                               ("XDG_DATA_HOME", ".local/share"), ("XDG_STATE_HOME", ".local/state")):
         found[f"{home}/{default}"] = others
         found[environment.get(variable) or f"{home}/{default}"] = others
     found[environment.get("XDG_RUNTIME_DIR") or "/tmp"] = others
     pictures = f"{home}/Pictures"
-    with contextlib.suppress(OSError, UnicodeDecodeError):
-        listing = Path(environment.get("XDG_CONFIG_HOME") or f"{home}/.config", "user-dirs.dirs").read_text()
-        for name, path in re.findall(r'^\s*XDG_(\w+)_DIR="(.*)"', listing, re.MULTILINE):
-            path = path.replace("$HOME", home)
+    with contextlib.suppress(OSError):
+        listing = Path(environment.get("XDG_CONFIG_HOME") or f"{home}/.config", "user-dirs.dirs").read_bytes()
+        for name, path in re.findall(r'^\s*XDG_(\w+)_DIR\s*=\s*"((?:[^"\\]|\\.)*)"', os.fsdecode(listing), re.MULTILINE):
+            base, path = (home, path[5:]) if path.startswith("$HOME") else ("", path)
+            path = base + re.sub(r"\\(.)", r"\1", path)
             found[path] = others
             pictures = path if name == "PICTURES" else pictures
 
@@ -167,17 +177,50 @@ def shared(environment, home, settings):
         return settings[name] if isinstance(settings.get(name), dict) else {}
 
     library = section("library").get("folders")
-    for folder in (section("paths").get("wallpaper"), section("paths").get("videoWallpaper"),
+    for folder in (*(section("paths").get(name) for name in ("wallpaper", "videoWallpaper", "steamWorkshop")),
                    f"{home}/Pictures/Wallpapers", f"{pictures}/Wallpapers", *(library if isinstance(library, list) else ())):
-        if isinstance(folder, str) and folder:
-            found[home + folder[1:] if folder == "~" or folder.startswith("~/") else folder] = "holds a wallpaper folder"
+        if isinstance(folder, str) and folder.strip():
+            folder = native(folder)
+            folder = home + folder[1:] if folder == "~" or folder.startswith("~/") else os.path.join(home, folder)
+            found[folder] = found[os.path.normpath(folder)] = holds  # Deck removes ".." from the text itself.
     places = {}
     for path, reason in found.items():
         # A folder that is not reachable now, such as one on a network, cannot be compared.
-        with contextlib.suppress(OSError, Failure):
+        with contextlib.suppress(OSError, ValueError, Failure):
             if path.startswith("/"):
                 places[real(path)] = reason
     return places
+
+
+def refuse_shared(places, foreign):
+    for place in places:
+        for other, reason in foreign.items():
+            if place == other or place in other.parents:
+                raise Failure(f"{place} {reason}: {other}. A restore would replace all of it, so this is not done. "
+                              "Give Skwd a directory of its own, or copy its files by hand.")
+
+
+def refuse_unnamed(places, mine):
+    """Only the owner knows what else is in a directory that does not have Skwd's name."""
+    known = {real(Path(path).absolute()) for path in mine}
+    unsure = [place for place in places if place not in known and place.name != NAME
+              and place.parts[-2:] != ("skwd-paper", "scene-storage")]
+    if unsure:
+        raise Failure("These directories do not have Skwd's name, so they may hold other things too:\n"
+                      + "".join(f"  {place}\n" for place in unsure)
+                      + "A restore replaces all of each one. If only Skwd uses them, run this again with:\n  "
+                      + " ".join(f"--mine {shlex.quote(str(place))}" for place in unsure))
+
+
+def read_settings(path):
+    """The settings, {} if there are none, or None if they are damaged."""
+    if not kind(path):
+        return {}
+    try:
+        content = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        return None
+    return content if isinstance(content, dict) else {}
 
 
 def directories(environment):
@@ -199,13 +242,18 @@ def directories(environment):
     default_cache = f"{base('XDG_CACHE_HOME', '.cache')}/{NAME}"
     cache = environment.get("SKWD_WALL_V2_CACHE")
     settings = Path(config, "config.json")
-    content = json.loads(settings.read_text()) if kind(settings) else {}
-    content = content if isinstance(content, dict) else {}
+    content = read_settings(settings)
+    if content is None:
+        if not cache:
+            raise Failure(f"{settings} is damaged, so the cache that it names is unknown. Repair it, or rename it in the same "
+                          "directory: the backup will still hold it.")
+        content = {}
     if not cache:  # The variable wins over the setting.
         chosen = content.get("paths")
         cache = chosen.get("cache") if isinstance(chosen, dict) else None
         if not isinstance(cache, str):
             cache = None
+        cache = cache and native(cache)
         if cache and (cache == "~" or cache.startswith("~/")):
             cache = home + cache[1:]
     found = {
@@ -216,7 +264,7 @@ def directories(environment):
         "state": environment.get("SKWD_WALL_V2_STATE") or f"{state}/{NAME}",
         "scene settings": paper_state,
     }
-    roots, seen, foreign = Roots(), {}, shared(environment, home, content)
+    roots, seen = Roots(), {}
     roots.places = {}
     for name, path in found.items():
         path = Path(path)  # Not normalized: after a link, ".." is not the directory that the text suggests.
@@ -225,10 +273,6 @@ def directories(environment):
         place = real(path)
         if place == real(home) or place in real(home).parents:
             raise Failure(f"The {name} directory contains your whole home: {path}")
-        for other, reason in foreign.items():
-            if place == other or place in other.parents:
-                raise Failure(f"The {name} directory {path} {reason}: {other}. A restore would replace all of it. "
-                              "Give Skwd a directory of its own, or copy its files by hand.")
         if kind(path) not in (None, stat.S_IFDIR):
             raise Failure(f"The {name} path is not a directory: {path}")
         roots.places[str(path)] = str(place)
@@ -239,6 +283,7 @@ def directories(environment):
         if any(other in place.parents for other in seen):
             del roots[path]  # Already part of the outer directory.
     roots.settings = real(config) / "config.json"
+    refuse_shared(seen, shared(environment, home, content))
     return roots
 
 
@@ -250,11 +295,13 @@ def fail(error):
     raise error
 
 
-def backup(destination, this_shell=False):
+def backup(destination, mine=(), this_shell=False):
     destination = Path(destination).resolve(strict=True)
     environment = session_environment(this_shell)
+    refuse_unnamed(map(real, directories(environment)), mine)
     stop()
     roots = directories(environment)  # Only now: Wall saves its settings when it closes, and they name the cache.
+    refuse_unnamed(map(real, roots), mine)
     present = [path for path in roots if kind(path)]
     insides = [real(path) for path in present]
 
@@ -353,7 +400,7 @@ def same_places(places):
             raise Failure(f"{path} led to {place} when you made the backup, and now to {now}. Point it back first.")
 
 
-def restore(archive):
+def restore(archive, mine=(), environment=None):
     archive = Path(archive).resolve(strict=True)
     manifest = inspect(archive)
     same_places(manifest["places"])
@@ -366,6 +413,14 @@ def restore(archive):
     wanted = {Path(path): member for path, member in rows}
     if len(wanted) != len(rows) or any(other in path.parents for path in wanted for other in wanted):
         raise Failure(f"The archive names one place twice: {archive}")
+    # A directory may have got another use since the backup. Settings that are damaged now must not prevent a restore.
+    environment = environment or dict(os.environ)
+    home = environment.get("HOME") or "/"
+    config = environment.get("SKWD_WALL_V2_CONFIG") or f"{environment.get('XDG_CONFIG_HOME') or home + '/.config'}/{NAME}"
+    targets = [path for path in wanted if not linked or path != Path(linked["real"])]
+    for directory in {config, *(row["path"] for row in manifest["roots"] if row["name"] == "settings")}:
+        refuse_shared(targets, shared(environment, home, read_settings(Path(directory, "config.json")) or {}))
+    refuse_unnamed(targets, mine)
     for path in wanted:
         if os.path.ismount(path):
             raise Failure(f"{path} is a mount point and cannot be moved aside. Restore it by hand from {archive}")
@@ -420,7 +475,11 @@ def main():
     save = commands.add_parser("backup")
     save.add_argument("directory", nargs="?", default=os.path.expanduser("~"))
     save.add_argument("--this-shell", action="store_true", help="Skwd cannot run: use this shell's environment")
-    commands.add_parser("restore").add_argument("archive")
+    back = commands.add_parser("restore")
+    back.add_argument("archive")
+    for command in (save, back):
+        command.add_argument("--mine", action="append", default=[], metavar="DIRECTORY",
+                             help="a directory with another name that only Skwd uses (repeatable)")
     args = parser.parse_args()
     if os.getuid() == 0:
         parser.error("run this as your desktop user, not as root")
@@ -428,9 +487,9 @@ def main():
     if args.command == "stop":
         stop()
     elif args.command == "backup":
-        backup(args.directory, args.this_shell)
+        backup(args.directory, args.mine, args.this_shell)
     else:
-        restore(args.archive)
+        restore(args.archive, args.mine)
 
 
 if __name__ == "__main__":

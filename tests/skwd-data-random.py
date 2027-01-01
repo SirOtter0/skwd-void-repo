@@ -7,6 +7,7 @@ import atexit
 import contextlib
 import importlib.util
 import io
+import itertools
 import json
 import os
 from pathlib import Path
@@ -63,6 +64,9 @@ def one(random, root):
     for place in places:
         place.mkdir(exist_ok=True)
         (place / "foreign").write_text(f"foreign {place.name}")
+    owns = [root / "a/own", root / "b/own", root / "own"]  # Directories that the owner made for Skwd, to link to.
+    for own in owns:
+        own.mkdir()
     hops = []
     for number in range(random.randrange(3)):
         hop = random.choice(places) / f"hop{number}"
@@ -79,12 +83,15 @@ def one(random, root):
     if random.random() < 0.5:
         del environment["SKWD_WALL_V2_CACHE"]
     caches = [somewhere("cache"), somewhere("other")]
+    libraries = [somewhere("cache"), somewhere("library"), somewhere("state")]
+    numbers = itertools.count()  # No two files are equal, so a lost one cannot hide behind another.
 
     def save(tag):
         settings = Path(environment["SKWD_WALL_V2_CONFIG"], "config.json")
         chosen = random.choice([{}, *({"paths": {"cache": cache}} for cache in caches)])
         with contextlib.suppress(OSError):
-            settings.write_text(json.dumps({"tag": tag} | chosen))
+            library = random.choice([{}, {}, {"library": {"folders": [random.choice(libraries)]}}])
+            settings.write_text(json.dumps({"tag": f"{tag} {next(numbers)}"} | chosen | library))
 
     def fill(tag):
         save(tag)
@@ -95,9 +102,9 @@ def one(random, root):
             with contextlib.suppress(OSError):
                 if not path.exists() and random.random() < 0.3:
                     path.parent.mkdir(parents=True, exist_ok=True)
-                    path.symlink_to(random.choice(places[1:] + hops))
+                    path.symlink_to(random.choice(owns + owns + places[1:] + hops))
                 path.mkdir(parents=True, exist_ok=True)
-                (path / random.choice(["history.json", "x", "sub"])).write_text(f"{tag} {name}")
+                (path / random.choice(["history.json", "x", "sub"])).write_text(f"{tag} {name} {next(numbers)}")
         settings = Path(environment["SKWD_WALL_V2_CONFIG"], "config.json")
         with contextlib.suppress(OSError):
             if not os.path.lexists(settings) and random.random() < 0.4:
@@ -120,8 +127,19 @@ def one(random, root):
 
     data.stop = stop
     untouched = tree(root)
+
+    def mine():
+        """What an owner would confirm: every place that Skwd may use now. Sometimes they forget."""
+        found = []
+        for name, path in [*paths(environment).items(), *(("other", cache) for cache in caches)]:
+            with contextlib.suppress(OSError, data.Failure):
+                found.append(data.real(path))
+        found = [path for path in found if path not in places]
+        return found if random.random() < 0.9 else []
+
+    confirmed = mine()
     try:
-        data.backup(out)
+        data.backup(out, mine())
     except (data.Failure, OSError):
         assert tree(root) == closed.get("tree", untouched), "a refused backup changed something"
         return "backup refused"
@@ -145,10 +163,16 @@ def one(random, root):
                     shutil.rmtree(path.resolve())
                 elif what == "swap" and path.is_symlink():
                     path.unlink()
-                    path.symlink_to(random.choice(places))
+                    path.symlink_to(random.choice(places + owns))
     present = tree(root)
+    # Places that belong to others now: no restore may move them.
+    others = {place: place.stat().st_ino for place in places}
+    with contextlib.suppress(OSError, ValueError):
+        settings = json.loads(Path(environment["SKWD_WALL_V2_CONFIG"], "config.json").read_text())
+        for folder in settings.get("library", {}).get("folders", []):
+            others |= {Path(each): os.stat(each).st_ino for each in (folder, os.path.normpath(folder)) if os.path.isdir(each)}
     try:
-        data.restore(archive)
+        data.restore(archive, confirmed + mine(), environment)
     except (data.Failure, OSError):
         assert tree(root) == present, "a refused restore changed something"
         return "restore refused"
@@ -158,6 +182,8 @@ def one(random, root):
     kept = list(now.values())
     for name, content in present.items():
         assert content is None or content in kept, f"lost {name}"
+    for place, number in others.items():
+        assert os.path.isdir(place) and place.stat().st_ino == number, f"moved {place}"
     for place in places:
         assert (place / "foreign").read_text() == f"foreign {place.name}", f"changed {place}"
     return "restored"
