@@ -8,7 +8,7 @@
 
 ![Void Linux x86_64 glibc](https://img.shields.io/badge/Void_Linux-x86__64_glibc-478061?style=for-the-badge&logo=voidlinux&logoColor=white)
 ![Wayland and Vulkan](https://img.shields.io/badge/Wayland-Vulkan-FFBC00?style=for-the-badge&logo=wayland&logoColor=black)
-[![Release 1.0.0beta29_3](https://img.shields.io/badge/release-1.0.0beta29__3-6750A4?style=for-the-badge)](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-beta29_3)
+[![Release 1.0.1_1](https://img.shields.io/badge/release-1.0.1__1-6750A4?style=for-the-badge)](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-1.0.1_1)
 
 [Install](#quick-installation) · [Run](#running-skwd-wall) · [User guide](docs/USERS.md) · [Issues](https://github.com/SirOtter0/skwd-void-repo/issues)
 
@@ -36,7 +36,7 @@ https://github.com/user-attachments/assets/46efe308-806d-466d-8834-3052134f00eb
 
 ## Quick installation
 
-You need Void Linux **x86_64 glibc** (`2.41_1` or newer) with runit, a Wayland session and working Vulkan. The port was tested on Niri with an NVIDIA RTX 4060 Ti.
+You need Void Linux **x86_64 glibc** (`2.41_2` or newer) with runit, a Wayland session and Vulkan 1.3. The port was tested on Niri with an NVIDIA RTX 4060 Ti.
 
 ```sh
 sudo sh -c 'set -C; printf "%s\n" "repository=https://sirotter0.github.io/skwd-void-repo" > /etc/xbps.d/30-skwd-void.conf' &&
@@ -73,6 +73,8 @@ The packages do not configure session startup.
 
 ## Updating
 
+**If you come from beta29, [close Skwd and back up your data first](docs/USERS.md#update-from-beta29-to-101).** Close Skwd, update and start it again:
+
 ```sh
 sudo xbps-install -Su
 ```
@@ -95,8 +97,8 @@ Native XBPS uses HTTPS and verifies package signatures. It does not check our si
 | Go back to an earlier version | [Rollback](docs/USERS.md#rollback) |
 | Uninstall | [Uninstalling](docs/USERS.md#uninstalling) |
 | Switch repository methods | [Migration](docs/USERS.md#switching-repository-methods) |
-| Inspect the build | [Build report](https://github.com/SirOtter0/skwd-wall/blob/release/beta29_3-candidate/docs/void/BETA29-3-ASSETS.md) · [Signed sources](https://github.com/SirOtter0/skwd-void-repo/releases/download/xbps-beta29_3/corresponding-source.tar.xz) · [Port recipes](https://github.com/SirOtter0/skwd-wall/tree/release/beta29_3-candidate) |
-| Check dependencies and licenses | [Signed inventory](https://github.com/SirOtter0/skwd-void-repo/releases/download/xbps-beta29_3/LICENSE-INVENTORY.json) |
+| Inspect the build | [Signed sources](https://github.com/SirOtter0/skwd-void-repo/releases/download/xbps-1.0.1_1/corresponding-source.tar.xz), with the rebuild guide, the recipes and the resource and security review ([where they are](docs/BUILD.md#101-build-and-assembly)) |
+| Check dependencies and licenses | [Signed inventory](https://github.com/SirOtter0/skwd-void-repo/releases/download/xbps-1.0.1_1/LICENSE-INVENTORY.json) |
 
 ---
 

@@ -39,17 +39,17 @@ test ! -e "/var/db/xbps/keys/$fp.plist"
 printf 'y\ny\ny\n' | xbps-install -S skwd-wall-v2-local
 test -f "/var/db/xbps/keys/$fp.plist"
 for pkg in "${pkgs[@]:0:3}"; do
-    [[ $(xbps-query -p pkgver "$pkg") == "$pkg-1.0.0beta29_2" ]]
+    [[ $(xbps-query -p pkgver "$pkg") == "$pkg-1.0.0beta29_3" ]]
 done
 xbps-query -p pkgver skwd-lab-system-dependency
 ! xbps-query skwd-lens-local
 printf 'y\n' | xbps-install skwd-lens-local
-versions 1.0.0beta29_2
+versions 1.0.0beta29_3
 echo 'PASS native config, fingerprint, Wall dependencies and optional Lens'
 
 select_case stale
 native_update
-versions 1.0.0beta29_2
+versions 1.0.0beta29_3
 echo 'PASS stale index leaves installed versions unchanged'
 
 for scenario in bad-signature interrupted inconsistent unavailable; do
@@ -57,7 +57,7 @@ for scenario in bad-signature interrupted inconsistent unavailable; do
     code=0
     native_update > "/tmp/skwd-$scenario.log" 2>&1 || code=$?
     cat "/tmp/skwd-$scenario.log"
-    versions 1.0.0beta29_2
+    versions 1.0.0beta29_3
     case "$scenario" in
         bad-signature) grep -Eiq 'invalid signature|signature.*(fail|invalid|not valid)|signature verification failed' "/tmp/skwd-$scenario.log"; [[ $code != 0 ]];;
         interrupted|inconsistent) [[ $code != 0 ]];;
@@ -67,19 +67,19 @@ for scenario in bad-signature interrupted inconsistent unavailable; do
 done
 select_case update
 if ! native_update; then
-    versions 1.0.0beta29_2
+    versions 1.0.0beta29_3
     echo 'Retrying plain -Su after XBPS rejected stale cached bytes'
     native_update
 fi
-versions 1.0.0beta29_3
+versions 1.0.1_1
 xbps-pkgdb -a
 echo 'PASS native -Su discovers coordinated update after stale index'
 
 previous=()
-for pkg in "${pkgs[@]}"; do previous+=("$pkg-1.0.0beta29_2"); done
+for pkg in "${pkgs[@]}"; do previous+=("$pkg-1.0.0beta29_3"); done
 xbps-install -i -M -n -f -R "$root/history" "${previous[@]}"
 printf 'y\n' | xbps-install -i -M -f -R "$root/history" "${previous[@]}"
-versions 1.0.0beta29_2
+versions 1.0.0beta29_3
 echo 'PASS explicit coordinated native rollback'
 
 # Explicit migration on the same XBPS configuration path, preserving the staged snapshot.
@@ -90,11 +90,11 @@ snapshot=$(readlink "$local_repo")
 printf 'repository=%s\n' "$local_repo" > "$config"
 python3 -I "$media/test-sync-channel.py" --configure
 native_update
-versions 1.0.0beta29_2
+versions 1.0.0beta29_3
 printf 'repository=%s\n' "$repo" > "$config"
 select_case update
 native_update
-versions 1.0.0beta29_3
+versions 1.0.1_1
 [[ $(readlink "$local_repo") == "$snapshot" ]]
 xbps-pkgdb -a
 echo 'PASS migration preserves authenticated state and allows native -Su'

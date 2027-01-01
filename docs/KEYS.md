@@ -64,7 +64,7 @@ our tooling; stock XBPS does not automatically enforce that extra manifest or a
 monotonic release number. A compromised host can cause denial of service or replay
 old valid content; retain pinned release hashes/history and monitor channel age.
 
-## Current beta29_2 delivery
+## beta29_2 delivery
 
 The [public beta29_2 release](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-beta29_2)
 carries four production `.sig2` signatures, repository key metadata, and

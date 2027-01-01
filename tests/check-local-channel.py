@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Verify the Pages and authenticated channel inputs with throwaway signatures."""
+"""Verify the Pages and authenticated channel inputs with throwaway signatures.
+
+Usage: check-local-channel.py VERSION=PACKAGE-DIRECTORY... in increasing version order.
+The last one is the candidate.
+"""
 
 import base64
 import hashlib
@@ -16,7 +20,6 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = ("skwd-wall-v2-local", "skwd-deck-local", "skwd-lens-local", "skwd-paper-local")
-VERSIONS = ("1.0.0beta29_2", "1.0.0beta29_3")
 
 
 def load(name):
@@ -35,18 +38,18 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def tag(version):
-    return "xbps-beta" + version.split("beta")[1]
-
-
 def sign(key, src, dest):
     run("openssl", "dgst", "-sha256", "-sign", key, "-out", dest, src)
 
 
-def main(previous, candidate):
+def main(releases_in):
     native = load("build-native-pages")
     sync = load("sync-channel")
-    with tempfile.TemporaryDirectory(prefix="skwd-beta29-3-disposable-") as directory:
+
+    def tag(version):
+        return sync.release_identity(version)[1]
+
+    with tempfile.TemporaryDirectory(prefix="skwd-channel-disposable-") as directory:
         work = Path(directory)
         key = work / "test-only.pem"
         run("openssl", "genrsa", "-out", key, "4096")
@@ -57,7 +60,7 @@ def main(previous, candidate):
         native.SPKI = sync.SPKI = spki
         releases = work / "releases"
         policy = {"schema": 1, "releases": []}
-        for version, incoming in zip(VERSIONS, (previous, candidate)):
+        for version, incoming in releases_in:
             repo = releases / tag(version)
             repo.mkdir(parents=True)
             files = [repo / f"{package}-{version}.x86_64.xbps" for package in PACKAGES]
@@ -76,14 +79,14 @@ def main(previous, candidate):
         policy_file.write_text(json.dumps(policy))
         site = work / "site"
         native.build(policy_file, site, releases)
-        assert len(list(site.iterdir())) == 17
+        assert len(list(site.iterdir())) == 1 + 8 * len(releases_in)
         assert (site / "x86_64-repodata").read_bytes() == (repo / "x86_64-repodata").read_bytes()
         query = run("xbps-query", "-i", "-R", "--repository", repo, "-v", "-L")
         sync.FINGERPRINT = re.search(rb"(?:[0-9a-f]{2}:){15}[0-9a-f]{2}", query)[0].decode()
         now = int(time.time())
         payload = work / "payload"
         payload.write_text(json.dumps({"schema": 1, "version": version, "tag": tag(version),
-                                       "sequence": 2, "issued": now - 60, "expires": now + 3600,
+                                       "sequence": len(releases_in), "issued": now - 60, "expires": now + 3600,
                                        "manifest_sha256": digest(manifest)}))
         signature = work / "signature"
         sign(key, payload, signature)
@@ -103,10 +106,10 @@ def main(previous, candidate):
         snapshot = work / "snapshot"
         snapshot.mkdir()
         metadata, origin = sync.read_channel(snapshot)
-        assert metadata["sequence"] == 2 and metadata["version"] == version
+        assert metadata["sequence"] == len(releases_in) and metadata["version"] == version
         sync.validate_snapshot(snapshot, metadata, origin)
         print("PASS native Pages assembly and authenticated snapshot on exact XBPS with disposable keys")
 
 
 if __name__ == "__main__":
-    main(*map(Path, sys.argv[1:]))
+    main([(version, Path(path)) for version, path in (value.split("=", 1) for value in sys.argv[1:])])

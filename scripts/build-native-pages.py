@@ -21,16 +21,10 @@ PACKAGES = channel["PACKAGES"]
 SPKI = channel["SPKI"]
 digest = channel["digest"]
 fetch = channel["fetch"]
+release_identity = channel["release_identity"]
 verify = channel["verify"]
 SITE_LIMIT = 900_000_000
 INDEX_LIMIT = 8 * 1024**2
-
-
-def release_order(version):
-    match = re.fullmatch(r"1\.0\.0beta([0-9]+)_([1-9][0-9]*)", version)
-    if not match:
-        raise ValueError(f"Invalid native release version: {version}")
-    return tuple(map(int, match.groups())), "xbps-beta" + "_".join(match.groups())
 
 
 def public_key_hash(key):
@@ -95,7 +89,7 @@ def read_index(work, version, hashes):
 
 def stage_release(work, release, source):
     version = release["version"]
-    _, tag = release_order(version)
+    _, tag = release_identity(version)
 
     def get(name, limit):
         target = work / name
@@ -132,7 +126,7 @@ def stage_release(work, release, source):
 def build(policy, output, source):
     data = json.loads(policy.read_text())
     releases = data["releases"]
-    orders = [release_order(entry["version"])[0] for entry in releases]
+    orders = [release_identity(entry["version"])[0] for entry in releases]
     if data["schema"] != 1 or not orders or orders != sorted(set(orders)):
         raise ValueError("Release policy must list unique versions in increasing order")
     if os.path.lexists(output):

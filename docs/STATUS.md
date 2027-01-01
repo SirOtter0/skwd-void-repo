@@ -1,5 +1,9 @@
 # Release status
 
+## Release candidate
+
+1.0.1_1 is production-signed and not published yet. It follows the first stable upstream release. The [promotion procedure](1.0.1-PROMOTION.md) lists what remains.
+
 ## Current public release
 
 [beta29_3](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-beta29_3) is production-signed and available through the native XBPS repository and the authenticated channel. Wall restores the six original Roboto Condensed faces and retains the 34 Tabler substitutions. The [asset and build report](https://github.com/SirOtter0/skwd-wall/blob/release/beta29_3-candidate/docs/void/BETA29-3-ASSETS.md) records the validation scope.

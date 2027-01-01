@@ -6,11 +6,12 @@ import base64
 import hashlib
 import json
 from pathlib import Path
-import re
 import subprocess
 import time
 
 from runpy import run_path
+
+channel = run_path(str(Path(__file__).with_name("sync-channel.py")))
 
 
 def write(path, data):
@@ -35,20 +36,20 @@ def main():
     args = parser.parse_args()
     try:
         if args.step == "prepare":
-            version = re.fullmatch(r"1\.0\.0beta([0-9]+)_([1-9][0-9]*)", args.version)
-            if not version or args.sequence < 1:
-                parser.error("expected a beta package version and positive sequence")
+            if args.sequence < 1:
+                parser.error("expected a positive sequence")
+            _, tag = channel["release_identity"](args.version)
             now = int(time.time())
             write(args.output, {
                 "schema": 1, "sequence": args.sequence, "version": args.version,
-                "tag": "xbps-beta" + "_".join(version.groups()),
+                "tag": tag,
                 "issued": now, "expires": now + 60 * 86400,
                 "manifest_sha256": hashlib.sha256(args.manifest.read_bytes()).hexdigest(),
             })
         else:
             der = subprocess.check_output(
                 ["openssl", "pkey", "-pubin", "-in", args.public_key, "-outform", "DER"])
-            if hashlib.sha256(der).hexdigest() != run_path(str(Path(__file__).with_name("sync-channel.py")))["SPKI"]:
+            if hashlib.sha256(der).hexdigest() != channel["SPKI"]:
                 parser.error("expected the existing production public key")
             subprocess.run(["openssl", "dgst", "-sha256", "-verify", args.public_key,
                             "-signature", args.signature, args.payload], check=True)
@@ -56,7 +57,7 @@ def main():
                 "payload": base64.b64encode(args.payload.read_bytes()).decode("ascii"),
                 "signature": base64.b64encode(args.signature.read_bytes()).decode("ascii"),
             })
-    except (OSError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"Channel envelope: {error}\n")
 
 

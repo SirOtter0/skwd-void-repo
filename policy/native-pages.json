@@ -8,6 +8,10 @@
     {
       "version": "1.0.0beta29_3",
       "manifest_sha256": "14b0927f737b0a5e5ae271730c5c9a5ade76365461c425457fe04d816af10587"
+    },
+    {
+      "version": "1.0.1_1",
+      "manifest_sha256": "b5e94f8ca2e98ed733411ca566ea90cec71b3ab30e29f82e9ae471fdce40dbe5"
     }
   ]
 }

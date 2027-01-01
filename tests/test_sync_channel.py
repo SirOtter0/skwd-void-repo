@@ -4,6 +4,7 @@ import json
 import os
 import runpy
 import stat
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,30 @@ from unittest.mock import MagicMock, patch
 
 MODULE = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/sync-channel.py"))
 SYNC = MODULE["synchronize"].__globals__
+
+
+class ReleaseIdentityTests(unittest.TestCase):
+    def test_beta_and_stable_versions(self):
+        identity = MODULE["release_identity"]
+        versions = ("1.0.0beta29_2", "1.0.0beta29_3", "1.0.0beta30_1", "1.0.0_1", "1.0.1_1", "1.0.1_2", "1.0.10_1")
+        orders = [identity(version)[0] for version in versions]
+        self.assertEqual(orders, sorted(orders))
+        self.assertEqual(identity("1.0.0beta29_3")[1], "xbps-beta29_3")
+        self.assertEqual(identity("1.0.1_1")[1], "xbps-1.0.1_1")
+
+    @unittest.skipUnless(shutil.which("xbps-uhelper"), "needs XBPS")
+    def test_order_matches_xbps(self):
+        identity = MODULE["release_identity"]
+        versions = ("1.0.0beta29_3", "1.0.0_1", "1.0.1_1", "1.0.1_2", "1.0.10_1")
+        for older, newer in zip(versions, versions[1:]):
+            self.assertLess(identity(older)[0], identity(newer)[0])
+            self.assertEqual(MODULE["compare"](older, newer), -1)
+
+    def test_malformed_versions_are_rejected(self):
+        for version in ("1.0.1", "1.0.1_0", "1.0.1_01", "01.0.1_1", "1.0.1beta1_1", "1.0.0beta_1",
+                        "1.0.1_1/../x", "1.0.1_1\n", "\u0661.0.1_1", ""):
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, "Invalid release version"):
+                MODULE["release_identity"](version)
 
 
 class ChannelTests(unittest.TestCase):

@@ -4,6 +4,8 @@ The signed [beta29_3 GitHub release](https://github.com/SirOtter0/skwd-void-repo
 
 ## Publish a coordinated version
 
+For 1.0.1_1, follow its [promotion procedure](1.0.1-PROMOTION.md). There the policy entry and the guides are merged first and the release, kept as a draft until then, is published right after.
+
 1. Build and test Wall, Deck, Paper, and Lens in isolated Void guests. Check installation with official dependencies, coordinated updates and rollback. Review corresponding sources and licenses before signing. Keep Wall's exact Deck and Paper pins and keep Lens optional.
 2. Sign the approved XBPS packages and release manifest offline with the existing production key. Verify the package signatures, index and manifest against the independent public identity. Keep the private key outside CI. [Signing procedure](KEYS.md)
 3. Publish the versioned GitHub release with the four packages, their signatures, the index, the signed manifest, corresponding sources and notices. Verify anonymous HTTPS access and the signed digests before promoting it.
