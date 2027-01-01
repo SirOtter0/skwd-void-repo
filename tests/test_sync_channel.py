@@ -4,6 +4,7 @@ import json
 import os
 import runpy
 import stat
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -24,6 +25,7 @@ class ReleaseIdentityTests(unittest.TestCase):
         self.assertEqual(identity("1.0.0beta29_3")[1], "xbps-beta29_3")
         self.assertEqual(identity("1.0.1_1")[1], "xbps-1.0.1_1")
 
+    @unittest.skipUnless(shutil.which("xbps-uhelper"), "needs XBPS")
     def test_order_matches_xbps(self):
         identity = MODULE["release_identity"]
         versions = ("1.0.0beta29_3", "1.0.0_1", "1.0.1_1", "1.0.1_2", "1.0.10_1")
