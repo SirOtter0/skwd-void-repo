@@ -422,6 +422,10 @@ def restore(archive, mine=(), environment=None):
         refuse_shared(targets, shared(environment, home, read_settings(Path(directory, "config.json")) or {}))
     refuse_unnamed(targets, mine)
     for path in wanted:
+        expected = stat.S_IFDIR if path in targets else stat.S_IFREG
+        if kind(path) not in (None, expected):
+            raise Failure(f"{path} was a {'directory' if path in targets else 'file'} when you made the backup, and now it is "
+                          "something else. Move it elsewhere first, or copy what you need from the archive by hand.")
         if os.path.ismount(path):
             raise Failure(f"{path} is a mount point and cannot be moved aside. Restore it by hand from {archive}")
         if path in archive.parents:
@@ -431,7 +435,7 @@ def restore(archive, mine=(), environment=None):
     for path in wanted:
         if kind(path.with_name(path.name + suffix), follow=False):
             raise Failure("Another restore ran in this same second. Try again.")
-    holds, ready, undo = [], {}, []
+    holds, ready, undo, made = [], {}, [], []
     try:
         # Unpack beside each destination first, so that a full disk or a bad archive changes nothing.
         with tarfile.open(archive, "r:gz") as tar:
@@ -439,7 +443,10 @@ def restore(archive, mine=(), environment=None):
             for path, top in wanted.items():
                 if top is None:
                     continue
-                path.parent.mkdir(parents=True, exist_ok=True)
+                for parent in reversed(path.parents):
+                    if kind(parent) is None:
+                        parent.mkdir()
+                        made.append(parent)
                 hold = Path(tempfile.mkdtemp(prefix=f".{path.name}.restore-", dir=path.parent))
                 holds.append(hold)
                 tar.extractall(hold, [member for member in members if member.name == top
@@ -455,6 +462,7 @@ def restore(archive, mine=(), environment=None):
                 undo.append((path, ready[path]))
         # The restored directories bring their own links back. They must still lead to what was restored.
         same_places(manifest["places"] | manifest["links"])
+        made.clear()
     except BaseException:
         for source, target in reversed(undo):
             source.rename(target)
@@ -462,6 +470,9 @@ def restore(archive, mine=(), environment=None):
     finally:
         for hold in holds:
             shutil.rmtree(hold, ignore_errors=True)
+        for parent in reversed(made):  # Only after a failure.
+            with contextlib.suppress(OSError):
+                parent.rmdir()
     print(f"Restored from {archive}")
     for path in wanted:
         if kind(path.with_name(path.name + suffix), follow=False):

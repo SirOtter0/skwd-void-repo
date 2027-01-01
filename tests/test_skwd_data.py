@@ -450,6 +450,45 @@ class UserData(unittest.TestCase):
             data.restore(archive, [pictures])
         self.assertEqual(new.read_text(), "a photograph")
 
+    def test_linked_settings_file_that_became_a_directory(self):
+        link, real = self.home / ".config/skwd-wall-v2/config.json", self.home / "dotfiles/wall"
+        self.write(real, '{"old": 1}')
+        link.parent.mkdir(parents=True)
+        link.symlink_to(real)
+        archive = self.saved()
+        real.unlink()
+        photo = self.write(real / "images/new.jpg", "a wallpaper")
+        link.unlink()
+        link.symlink_to(self.write(real / "config.json", json.dumps({"library": {"folders": [str(real / "images")]}})))
+        number, stopped = real.stat().st_ino, mock.Mock()
+        with mock.patch.object(data, "stop", stopped), self.assertRaisesRegex(data.Failure, "was a file"):
+            data.restore(archive)
+        stopped.assert_not_called()
+        self.assertEqual((real.stat().st_ino, photo.read_text()), (number, "a wallpaper"))
+
+    def test_directory_that_became_a_file(self):
+        cache = self.home / ".cache/skwd-wall-v2"
+        self.write(cache / "history.json", "[1]")
+        archive = self.saved()
+        shutil.rmtree(cache)
+        cache.write_text("something else")
+        with self.assertRaisesRegex(data.Failure, "was a directory"):
+            data.restore(archive)
+        self.assertEqual(cache.read_text(), "something else")
+
+    def test_undone_restore_leaves_no_empty_directories(self):
+        cache = self.home / "deep/er/skwd-wall-v2"
+        self.environment["SKWD_WALL_V2_CACHE"] = str(cache)
+        self.write(cache / "history.json", "[1]")
+        self.write(self.home / ".config/skwd-wall-v2/config.json", "{}")
+        archive = self.saved()
+        shutil.rmtree(self.home / "deep")
+        with mock.patch.object(data, "still_stopped", side_effect=data.Failure("Skwd started")), self.assertRaises(data.Failure):
+            data.restore(archive)
+        self.assertEqual(sorted(path.name for path in self.home.iterdir()), [".config"])
+        data.restore(archive)
+        self.assertEqual((cache / "history.json").read_text(), "[1]")
+
     def test_damaged_settings(self):
         settings = self.write(self.home / ".config/skwd-wall-v2/config.json", '{"good": 1}')
         good = self.saved()

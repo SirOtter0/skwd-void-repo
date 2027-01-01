@@ -29,7 +29,7 @@ Programs of the two versions do not work together, and version 1.0.1 moves the w
 ```bash
 curl -q --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
     'https://raw.githubusercontent.com/SirOtter0/skwd-void-repo/main/scripts/skwd-data.py' --output ~/skwd-data.py &&
-printf '%s  %s\n' '9ec8ed3e9658244de87762a415dfad22fedb7e22e8d7568e0e2e00abfb9b8c80' ~/skwd-data.py | sha256sum --strict -c -
+printf '%s  %s\n' '0126576bfd94350294d5c11f641d2787158dfaca7eb93dfaac9ce8525589f2e7' ~/skwd-data.py | sha256sum --strict -c -
 ```
 
 **2. Turn off whatever restarts Skwd**, if you set that up, but leave Skwd running. For a runit service of yours, use `sv once` with its directory. In a script with a loop, remove the loop. A line that only starts Skwd at login can stay.
@@ -164,7 +164,7 @@ Put the name you chose in place of `BACKUP`:
 python3 ~/skwd-data.py restore ~/BACKUP
 ```
 
-The directories, and any links that lead to them, must be as they were when you made the backup. Otherwise the helper says what differs and changes nothing. It also changes nothing if one of them has another use now, for example if your old cache folder holds wallpapers today. If you confirmed directories with `--mine` for the backup, do it again here, after `restore` and the file name. The helper returns every directory to its original place and keeps the present data beside it, under a name that ends in `.before-restore-` and the date.
+The directories, and any links that lead to them, must be as they were when you made the backup. Otherwise the helper says what differs and changes nothing. It also changes nothing if it can tell that one of them has another use now, for example if your settings name your old cache folder as a wallpaper folder. It cannot notice every new use, so look at those directories yourself first. In particular, it reads a wallpaper folder written without `/` or `~` at the start as a folder in your home, but Skwd may look for it elsewhere. If you confirmed directories with `--mine` for the backup, do it again here, after `restore` and the file name. The helper returns every directory to its original place and keeps the present data beside it, under a name that ends in `.before-restore-` and the date.
 
 The repository still offers the newer version, so the next `xbps-install -Su` would install it again. To stay on the old one, hold the packages, adding `skwd-lens-local` if you have it:
 
