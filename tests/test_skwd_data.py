@@ -307,6 +307,53 @@ class UserData(unittest.TestCase):
         with self.assertRaises(OSError):
             data.backup(self.out)
 
+    def test_link_that_the_system_cannot_follow(self):
+        """Python alone would say that it leads to the photos."""
+        photo = self.write(self.root / "p/photos/one", "mine")
+        self.write(self.home / ".config/skwd-wall-v2/config.json", "{}")
+        state = self.home / ".local/state/skwd-wall-v2"
+        state.parent.mkdir(parents=True)
+        state.symlink_to(self.root / "p/missing/../photos")
+        with self.assertRaises(data.Failure):
+            data.backup(self.out)
+        self.assertEqual(list(self.out.iterdir()), [])
+        state.unlink()
+        archive = self.saved()
+        state.symlink_to(self.root / "p/missing/../photos")
+        with self.assertRaises(data.Failure):
+            data.restore(archive)
+        self.assertEqual(photo.read_text(), "mine")
+
+    def test_settings_link_back_into_skwd(self):
+        """It passes through an outside link that later leads to someone else's settings."""
+        cache, hop = self.home / ".cache/skwd-wall-v2", self.root / "hop"
+        self.write(cache / "profile/skwd.json", "{}")
+        self.write(self.root / "other/skwd.json", "foreign")
+        hop.symlink_to(cache / "profile")
+        link = self.home / ".config/skwd-wall-v2/config.json"
+        link.parent.mkdir(parents=True)
+        link.symlink_to(hop / "skwd.json")
+        archive = self.saved()
+        hop.unlink()
+        hop.symlink_to(self.root / "other")
+        before = sorted(map(str, self.root.rglob("*")))
+        with self.assertRaises(data.Failure):
+            data.restore(archive)
+        self.assertEqual(sorted(map(str, self.root.rglob("*"))), before)
+        hop.unlink()
+        hop.symlink_to(cache / "profile")
+        (cache / "profile/skwd.json").write_text("new")
+        with mock.patch.object(data.time, "strftime", lambda form: ".before-restore-later"):
+            data.restore(archive)
+        self.assertEqual(link.read_text(), "{}")
+
+    def test_empty_variable(self):
+        """Deck then keeps its catalogue in the directory where it was started."""
+        self.write(self.home / ".config/skwd-wall-v2/config.json", "{}")
+        for name in ("XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "HOME"):
+            with mock.patch.dict(self.environment, {name: ""}), self.assertRaises(data.Failure):
+                data.backup(self.out)
+
     def test_nothing_to_save(self):
         with self.assertRaises(data.Failure):
             data.backup(self.out)
@@ -322,6 +369,14 @@ class Processes(unittest.TestCase):
             ["bwrap", "--unshare-all", "--die-with-parent", "--ro-bind", "/", "/", "--proc", "/proc", "--dev", "/dev",
              "--tmpfs", "/tmp", "--clearenv", "--setenv", "PATH", "/usr/bin", "--setenv", "HOME", "/tmp",
              sys.executable, str(script), str(Path(data.__file__))], capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+class Random(unittest.TestCase):
+    def test_random_layouts(self):
+        script = Path(__file__).with_name("skwd-data-random.py")
+        result = subprocess.run([sys.executable, str(script), str(Path(data.__file__)), "0", "500"],
+                                capture_output=True, text=True, timeout=300)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 

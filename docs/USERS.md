@@ -29,7 +29,7 @@ Programs of the two versions do not work together, and version 1.0.1 moves the w
 ```bash
 curl -q --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
     'https://raw.githubusercontent.com/SirOtter0/skwd-void-repo/main/scripts/skwd-data.py' --output ~/skwd-data.py &&
-printf '%s  %s\n' '31bd5a239aa43f9c9f67d7d9044a800f8a4b070c6eea0e690aeeb292bcf604cb' ~/skwd-data.py | sha256sum --strict -c -
+printf '%s  %s\n' 'fd64a3e8955990c887e47b2afd5e6adc45ee6b4776acfd6f397e79ae8f3e0b61' ~/skwd-data.py | sha256sum --strict -c -
 ```
 
 **2. Turn off whatever restarts Skwd**, if you set that up, but leave Skwd running. For a runit service of yours, use `sv once` with its directory. In a script with a loop, remove the loop. A line that only starts Skwd at login can stay.
@@ -177,7 +177,7 @@ If older packages need unsupported system library versions, recover from a known
 - **Trust or integrity check fails:** Stop before installation. Recheck the production fingerprints independently and download the exact versioned snapshot again.
 - **A system library is missing:** Inspect the XBPS dry run and resolve the dependency from a trusted official Void repository. Keep the installed Skwd packages at the same revision.
 - **Wall opens without a catalogue:** Run `skwd-helm list --json` in the same graphical session as Deck. Check that the daemon and picker use the same user and session. Keep one daemon per session.
-- **A record is missing after the update to 1.0.1:** Deck keeps the newest copy of each record and sets older ones aside. Look for files with `.superseded-` in their name in Skwd's cache and state directories.
+- **A record is missing after the update to 1.0.1:** Deck takes the newest copy of each record and deletes none: every file that it found stays in its place under another name. Look for files with `.superseded-` in their name in Skwd's cache and state directories.
 - **Wall fails to open its surface:** Check your Wayland session and working Vulkan driver. The verified graphical coverage is Niri/Wayland with NVIDIA RTX 4060 Ti.
 - **Report a Void packaging issue:** Include package versions, XBPS version, compositor, GPU and driver, and the failing command. Redact credentials and personal paths. [Issue tracker](https://github.com/SirOtter0/skwd-void-repo/issues)
 

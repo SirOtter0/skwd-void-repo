@@ -121,6 +121,21 @@ def kind(path, follow=True):
         return None
 
 
+def real(path):
+    """Where the system goes for this path, even if its last directories do not exist yet.
+
+    Python would also answer for a path that the system cannot follow, and then name a different place."""
+    here, rest = Path(path), []
+    while kind(here) is None:
+        if kind(here, follow=False):
+            raise Failure(f"{here} is a link that leads nowhere. Remove or correct it first.")
+        if here.name == "..":
+            raise Failure(f"{path} passes through a directory that does not exist, so its place is uncertain.")
+        rest.append(here.name)
+        here = here.parent
+    return here.resolve(strict=True).joinpath(*reversed(rest))
+
+
 class Roots(dict):
     """{path as Skwd uses it: what it is}, without those that are part of another one.
 
@@ -129,6 +144,10 @@ class Roots(dict):
 
 def directories(environment):
     """The directories of Skwd, by the same rules as Skwd 1.0.0beta29 and 1.0.1."""
+    for name in ("HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"):
+        if environment.get(name) == "":
+            raise Failure(f"{name} is set but empty, and then Skwd may use the directory where it was started. "
+                          "Start Skwd without that variable.")
     home = environment.get("HOME") or "/"
 
     def base(variable, default):
@@ -160,21 +179,19 @@ def directories(environment):
         path = Path(path)  # Not normalized: after a link, ".." is not the directory that the text suggests.
         if not path.is_absolute():
             raise Failure(f"The {name} directory is not an absolute path: {path}")
-        if ".." in path.parts and not kind(path):
-            raise Failure(f"The {name} directory does not exist and its path is ambiguous: {path}")
-        real = path.resolve()
-        if real == Path(home).resolve() or real in Path(home).resolve().parents:
+        place = real(path)
+        if place == real(home) or place in real(home).parents:
             raise Failure(f"The {name} directory contains your whole home: {path}")
         if kind(path) not in (None, stat.S_IFDIR):
             raise Failure(f"The {name} path is not a directory: {path}")
-        roots.places[str(path)] = str(real)
-        if real not in seen:
-            seen[real] = path
+        roots.places[str(path)] = str(place)
+        if place not in seen:
+            seen[place] = path
             roots[path] = name
-    for real, path in seen.items():
-        if any(other in real.parents for other in seen):
+    for place, path in seen.items():
+        if any(other in place.parents for other in seen):
             del roots[path]  # Already part of the outer directory.
-    roots.settings = Path(config).resolve() / "config.json"
+    roots.settings = real(config) / "config.json"
     return roots
 
 
@@ -186,27 +203,28 @@ def fail(error):
     raise error
 
 
-def outside(path, roots):
-    """The target of this link, if it is out of Skwd's directories."""
-    target = path.resolve()
-    return None if any(root.resolve() in target.parents for root in roots) else target
-
-
 def backup(destination, this_shell=False):
     roots = session_directories(this_shell)
     stop()
     present = [path for path in roots if kind(path)]
+    insides = [real(path) for path in present]
+
+    def inside(place):
+        return any(root in place.parents for root in insides)
+
     if not present:
         raise Failure("No Skwd data found in: " + ", ".join(map(str, roots)))
     destination = Path(destination).resolve()
-    if any(root.resolve() in (destination, *destination.parents) for root in present):
+    if any(root in (destination, *destination.parents) for root in insides):
         raise Failure("Choose a destination outside Skwd's own directories")
     manifest = {"schema": 2, "roots": [], "absent": [str(path) for path in roots if path not in present],
-                "places": roots.places, "linked": None, "files": {}}
-    if kind(roots.settings, follow=False) == stat.S_IFLNK and (target := outside(roots.settings, present)):
-        if kind(target) != stat.S_IFREG:
-            raise Failure(f"The settings file {roots.settings} is a link that leads to no file: {target}")
-        manifest["linked"] = {"path": str(roots.settings), "real": str(target), "member": "linked"}
+                "places": roots.places, "links": {}, "linked": None, "files": {}}
+    settings = real(roots.settings)
+    manifest["links"][str(roots.settings)] = str(settings)
+    if kind(settings) not in (None, stat.S_IFREG):
+        raise Failure(f"The settings file is not a file: {roots.settings}")
+    if settings != roots.settings and not inside(settings):
+        manifest["linked"] = {"real": str(settings), "member": "linked"}
     descriptor, name = tempfile.mkstemp(".tar.gz", time.strftime("skwd-backup-%Y%m%d-%H%M%S-"), destination)
     archive = Path(name)
     try:
@@ -217,25 +235,26 @@ def backup(destination, this_shell=False):
                     manifest["files"][member] = digest(content)
                 tar.add(path, member, recursive=False)
 
-            for number, root in enumerate(present):
-                real = root.resolve()
-                manifest["roots"].append({"path": str(root), "real": str(real), "name": roots[root],
+            for number, (root, place) in enumerate(zip(present, insides)):
+                manifest["roots"].append({"path": str(root), "real": str(place), "name": roots[root],
                                           "member": f"roots/{number}"})
-                for directory, folders, files in os.walk(real, onerror=fail):
+                for directory, folders, files in os.walk(place, onerror=fail):
                     here = Path(directory)
-                    tar.add(here, f"roots/{number}/{here.relative_to(real)}", recursive=False)
+                    tar.add(here, f"roots/{number}/{here.relative_to(place)}", recursive=False)
                     for entry in sorted(files + [folder for folder in folders if (here / folder).is_symlink()]):
                         path = here / entry
-                        member = f"roots/{number}/{path.relative_to(real)}"
+                        member = f"roots/{number}/{path.relative_to(place)}"
                         what = kind(path, follow=False)
                         if what == stat.S_IFLNK:
                             tar.add(path, member, recursive=False)
-                            target = outside(path, present)
-                            if target and entry.startswith("wall.sqlite"):
+                            target = path.resolve(strict=True) if kind(path) else None
+                            if target and inside(target):
+                                manifest["links"][str(path)] = str(target)
+                            elif entry.startswith("wall.sqlite"):
                                 raise Failure(f"{path} is a link to {target}. Move the database back into Skwd's "
                                               "directory first: its recent changes are in other files beside it.")
-                            if target and path != roots.settings:
-                                print(f"  only the link is saved, not its target: {path} -> {target}")
+                            elif path != roots.settings:
+                                print(f"  only the link is saved, not its target: {path} -> {os.readlink(path)}")
                         elif what == stat.S_IFREG:
                             add(path, member)
                         else:
@@ -279,17 +298,17 @@ def inspect(archive):
     return manifest
 
 
-def same_places(manifest):
+def same_places(places):
     """Every path must lead where it led when the backup was made, also those that did not exist."""
-    for path, real in manifest["places"].items():
-        if (now := str(Path(path).resolve())) != real:
-            raise Failure(f"{path} led to {real} when you made the backup, and now to {now}. Point it back first.")
+    for path, place in places.items():
+        if (now := str(real(path))) != place:
+            raise Failure(f"{path} led to {place} when you made the backup, and now to {now}. Point it back first.")
 
 
 def restore(archive):
     archive = Path(archive).resolve()
     manifest = inspect(archive)
-    same_places(manifest)
+    same_places(manifest["places"])
     # Every destination, and the member of the archive that belongs there. Directories that did not exist
     # then hold only newer records, so they are set aside with nothing in their place.
     linked = manifest["linked"]
@@ -332,9 +351,7 @@ def restore(archive):
                 ready[path].rename(path)
                 undo.append((path, ready[path]))
         # The restored directories bring their own links back. They must still lead to what was restored.
-        same_places(manifest)
-        if linked and str(Path(linked["path"]).resolve()) != linked["real"]:
-            raise Failure(f"The restored settings would not lead to {linked['real']}, so nothing was changed.")
+        same_places(manifest["places"] | manifest["links"])
     except BaseException:
         for source, target in reversed(undo):
             source.rename(target)
