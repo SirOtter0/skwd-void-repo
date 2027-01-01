@@ -1,6 +1,6 @@
 # Redistribution review: coordinated legal revision4
 
-This is the historical beta26_4 redistribution review. For the current release, see the [beta29_2 license inventory](LICENSING.md#beta29_2-release).
+This is the historical beta26_4 redistribution review. For later releases, see the `LICENSE-INVENTORY.json` published with [each of them](https://github.com/SirOtter0/skwd-void-repo/releases).
 
 Reviewed input: beta.26, public port466e95c608b37000491633bdbec6ca801a059714.
 The four original projects are MIT; bundled dependencies/assets retain their own

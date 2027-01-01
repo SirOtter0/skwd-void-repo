@@ -2,7 +2,7 @@
 
 ## Release candidate
 
-1.0.1_1 is prepared and unsigned. It follows the first stable upstream release. The [promotion procedure](1.0.1-PROMOTION.md) lists what remains.
+1.0.1_1 is production-signed and not published yet. It follows the first stable upstream release. The [promotion procedure](1.0.1-PROMOTION.md) lists what remains.
 
 ## Current public release
 

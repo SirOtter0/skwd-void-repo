@@ -97,9 +97,9 @@ Native XBPS uses HTTPS and verifies package signatures. It does not check our si
 | Go back to an earlier version | [Rollback](docs/USERS.md#rollback) |
 | Uninstall | [Uninstalling](docs/USERS.md#uninstalling) |
 | Switch repository methods | [Migration](docs/USERS.md#switching-repository-methods) |
-| Inspect the build | [Resource and security review](https://github.com/SirOtter0/skwd-wall/blob/release/1.0.1-candidate/docs/void/1.0.1-ASSETS.md) · [Signed sources](https://github.com/SirOtter0/skwd-void-repo/releases/download/xbps-1.0.1_1/corresponding-source.tar.xz) · [Port recipes](https://github.com/SirOtter0/skwd-wall/tree/release/1.0.1-candidate) |
+| Inspect the build | [Signed sources](https://github.com/SirOtter0/skwd-void-repo/releases/download/xbps-1.0.1_1/corresponding-source.tar.xz), with the rebuild guide, the recipes and the resource and security review ([where they are](docs/BUILD.md#101-build-and-assembly)) |
 | Check dependencies and licenses | [Signed inventory](https://github.com/SirOtter0/skwd-void-repo/releases/download/xbps-1.0.1_1/LICENSE-INVENTORY.json) |
 
 ---
 
-Skwd-wall is developed by [liixini](https://github.com/liixini/skwd-wall). This independent Void port is maintained by **SirOtter0**. [Upstream handoff](https://github.com/SirOtter0/skwd-wall/blob/release/1.0.1-candidate/docs/void/UPSTREAM.md)
+Skwd-wall is developed by [liixini](https://github.com/liixini/skwd-wall). This independent Void port is maintained by **SirOtter0**. [Upstream handoff](https://github.com/SirOtter0/skwd-wall/blob/release/beta29_3-candidate/docs/void/UPSTREAM.md)

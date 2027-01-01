@@ -2,7 +2,14 @@
 
 ## 1.0.1 build and assembly
 
-The [rebuild guide](https://github.com/SirOtter0/skwd-wall/blob/release/1.0.1-candidate/security/void-1.0.1/README.md) covers source preparation, the offline build of all four components, the tests and the assembly. All ten executables and the five private FFmpeg libraries were built from the 1.0.1 sources.
+All ten executables and the five private FFmpeg libraries were built from the 1.0.1 sources. Everything needed to repeat it is in `corresponding-source.tar.xz` of the [signed release](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-1.0.1_1):
+
+| File in the archive | Content |
+|---|---|
+| `REBUILD.md` | Source preparation, the offline build of all four components, the tests and the assembly |
+| `void-port/packaging/void/` | Build and package recipes |
+| `void-port/security/void-1.0.1/` | Patches, notices and checks |
+| `void-port/docs/void/1.0.1-ASSETS.md` | Resource, licence and security review |
 
 ## beta29_3 build and assembly
 
