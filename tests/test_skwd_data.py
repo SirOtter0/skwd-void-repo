@@ -347,6 +347,38 @@ class UserData(unittest.TestCase):
             data.restore(archive)
         self.assertEqual(link.read_text(), "{}")
 
+    def test_settings_saved_while_closing(self):
+        """Wall saves when it closes. The cache it names then is the one that Skwd will use."""
+        first, second = self.root / "first", self.root / "second"
+        settings = self.write(self.home / ".config/skwd-wall-v2/config.json", json.dumps({"paths": {"cache": str(first)}}))
+        self.write(first / "history.json", "[1]")
+        used = self.write(second / "history.json", "[2]")
+
+        def stop():
+            settings.write_text(json.dumps({"paths": {"cache": str(second)}}))
+
+        with mock.patch.object(data, "stop", stop):
+            archive = self.saved()
+        used.write_text("[3]")
+        data.restore(archive)
+        self.assertEqual(used.read_text(), "[2]")
+
+    def test_archive_link_that_the_system_cannot_follow(self):
+        settings = self.write(self.home / ".config/skwd-wall-v2/config.json", "{}")
+        other = self.saved().rename(self.root / "saved.tar.gz")
+        settings.write_text('{"now": 1}')
+        latest = self.root / "latest"
+        latest.symlink_to(f"usb/../{other.name}")
+        with self.assertRaises(OSError):
+            data.restore(latest)
+        self.assertEqual(settings.read_text(), '{"now": 1}')
+
+    def test_settings_of_another_shape(self):
+        settings = self.write(self.home / ".config/skwd-wall-v2/config.json", "{}")
+        for text in ("[]", '{"paths": 3}', '{"paths": {"cache": 5}}', '{"paths": {"cache": null}}'):
+            settings.write_text(text)
+            data.backup(self.out)
+
     def test_empty_variable(self):
         """Deck then keeps its catalogue in the directory where it was started."""
         self.write(self.home / ".config/skwd-wall-v2/config.json", "{}")

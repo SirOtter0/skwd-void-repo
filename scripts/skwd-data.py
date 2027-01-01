@@ -29,6 +29,7 @@ PROGRAMS = PICKERS | {"skwd-walld", "skwd-helm", "skwd-paper-v2", "skwd-wall-sti
                       "skwd-wall-scan", "skwd-wall-effects", "skwd-wall-draw"}
 SERVING = {"--wait-for-session", "--debug"}  # Any other argument makes skwd-walld a client or a worker.
 MANIFEST = "skwd-backup.json"
+SCHEMA = 3
 NAME = "skwd-wall-v2"
 QUIET = 6  # Seconds without any Skwd program. Longer than the restart delay of a usual supervisor.
 
@@ -65,21 +66,22 @@ def daemon_environments():
             yield dict(os.fsdecode(pair).split("=", 1) for pair in pairs if b"=" in pair)
 
 
-def session_directories(this_shell):
-    found = [directories(environment) for environment in daemon_environments()]
-    if any(roots != found[0] for roots in found):
+def session_environment(this_shell):
+    found = list(daemon_environments())
+    if any(directories(environment) != directories(found[0]) for environment in found):
         raise Failure("Several Skwd daemons use different directories. Close all but the one to back up.")
     if found:
         print("Using the directories of the running daemon.")
         return found[0]
-    roots = directories(dict(os.environ))
+    environment = dict(os.environ)
+    roots = directories(environment)
     print("Skwd is not running. This shell's environment gives these directories:")
     for path, name in roots.items():
         print(f"  {name}: {path}{'' if kind(path) else ' (does not exist)'}")
     if not this_shell:
         raise Failure("Nothing was saved, because your session may use other directories. Start Skwd and run this "
                       "again. If Skwd cannot run and the list is right, add --this-shell.")
-    return roots
+    return environment
 
 
 def stop():
@@ -162,7 +164,11 @@ def directories(environment):
     cache = environment.get("SKWD_WALL_V2_CACHE")
     settings = Path(config, "config.json")
     if not cache and kind(settings):  # The variable wins over the setting.
-        cache = (json.loads(settings.read_text()).get("paths") or {}).get("cache")
+        root = json.loads(settings.read_text())
+        chosen = root.get("paths") if isinstance(root, dict) else None
+        cache = chosen.get("cache") if isinstance(chosen, dict) else None
+        if not isinstance(cache, str):
+            cache = None
         if cache and (cache == "~" or cache.startswith("~/")):
             cache = home + cache[1:]
     found = {
@@ -204,8 +210,10 @@ def fail(error):
 
 
 def backup(destination, this_shell=False):
-    roots = session_directories(this_shell)
+    destination = Path(destination).resolve(strict=True)
+    environment = session_environment(this_shell)
     stop()
+    roots = directories(environment)  # Only now: Wall saves its settings when it closes, and they name the cache.
     present = [path for path in roots if kind(path)]
     insides = [real(path) for path in present]
 
@@ -214,10 +222,9 @@ def backup(destination, this_shell=False):
 
     if not present:
         raise Failure("No Skwd data found in: " + ", ".join(map(str, roots)))
-    destination = Path(destination).resolve()
     if any(root in (destination, *destination.parents) for root in insides):
         raise Failure("Choose a destination outside Skwd's own directories")
-    manifest = {"schema": 2, "roots": [], "absent": [str(path) for path in roots if path not in present],
+    manifest = {"schema": SCHEMA, "roots": [], "absent": [str(path) for path in roots if path not in present],
                 "places": roots.places, "links": {}, "linked": None, "files": {}}
     settings = real(roots.settings)
     manifest["links"][str(roots.settings)] = str(settings)
@@ -291,7 +298,7 @@ def inspect(archive):
                 manifest = json.load(tar.extractfile(member))
             elif member.isreg() or member.islnk():
                 found[os.path.normpath(member.name)] = digest(tar.extractfile(member))
-    if not manifest or manifest.get("schema") != 2:
+    if not manifest or manifest.get("schema") != SCHEMA:
         raise Failure(f"Not a Skwd backup: {archive}")
     if found != {os.path.normpath(name): value for name, value in manifest["files"].items()}:
         raise Failure(f"The archive is damaged or incomplete: {archive}")
@@ -306,7 +313,7 @@ def same_places(places):
 
 
 def restore(archive):
-    archive = Path(archive).resolve()
+    archive = Path(archive).resolve(strict=True)
     manifest = inspect(archive)
     same_places(manifest["places"])
     # Every destination, and the member of the archive that belongs there. Directories that did not exist

@@ -29,7 +29,7 @@ Programs of the two versions do not work together, and version 1.0.1 moves the w
 ```bash
 curl -q --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
     'https://raw.githubusercontent.com/SirOtter0/skwd-void-repo/main/scripts/skwd-data.py' --output ~/skwd-data.py &&
-printf '%s  %s\n' 'fd64a3e8955990c887e47b2afd5e6adc45ee6b4776acfd6f397e79ae8f3e0b61' ~/skwd-data.py | sha256sum --strict -c -
+printf '%s  %s\n' 'a28dbb9e4dd442f9bce152bec50e92093f3041b1c12540c219090ad0380ad70a' ~/skwd-data.py | sha256sum --strict -c -
 ```
 
 **2. Turn off whatever restarts Skwd**, if you set that up, but leave Skwd running. For a runit service of yours, use `sv once` with its directory. In a script with a loop, remove the loop. A line that only starts Skwd at login can stay.
