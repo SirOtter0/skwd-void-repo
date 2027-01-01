@@ -1,14 +1,16 @@
 # Release status
 
-## Release candidate
-
-1.0.1_1 is production-signed and not published yet. It follows the first stable upstream release. The [promotion procedure](1.0.1-PROMOTION.md) lists what remains.
-
 ## Current public release
 
-[beta29_3](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-beta29_3) is production-signed and available through the native XBPS repository and the authenticated channel. Wall restores the six original Roboto Condensed faces and retains the 34 Tabler substitutions. The [asset and build report](https://github.com/SirOtter0/skwd-wall/blob/release/beta29_3-candidate/docs/void/BETA29-3-ASSETS.md) records the validation scope.
+[1.0.1_1](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-1.0.1_1) follows the first stable upstream release. It is production-signed and has been available through the native XBPS repository and the authenticated channel since 1 January 2027. The public files and signatures were checked without credentials. In clean Void VMs, new installations and updates from beta29_3 passed over the internet with both methods. [Validation](https://github.com/SirOtter0/skwd-wall/blob/release/1.0.1-candidate/docs/void/1.0.1-VALIDATION.md) · [Resource and licence review](https://github.com/SirOtter0/skwd-wall/blob/release/1.0.1-candidate/docs/void/1.0.1-ASSETS.md) · [How it was published](1.0.1-PROMOTION.md)
 
-## Previous release
+If you come from beta29, [close Skwd and back up your data first](USERS.md#update-from-beta29-to-101). Users of the authenticated channel must also [renew its helper once](VERIFIED-INSTALL.md#renew-the-helper).
+
+The signed channel metadata is valid until 2 March 2027, 20:01 UTC, and is renewed before then.
+
+## Previous releases
+
+[beta29_3](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-beta29_3) is production-signed and stays available for recovery. Wall restores the six original Roboto Condensed faces and retains the 34 Tabler substitutions. The [asset and build report](https://github.com/SirOtter0/skwd-wall/blob/release/beta29_3-candidate/docs/void/BETA29-3-ASSETS.md) records the validation scope.
 
 [beta29_2](https://github.com/SirOtter0/skwd-void-repo/releases/tag/xbps-beta29_2) is public and production-signed for Void Linux x86_64 glibc/runit. Anonymous HTTPS downloads, the signed manifest and all four package signatures were verified. A clean Void VM installed all four packages from an authenticated local snapshot and passed `xbps-pkgdb -a`. Wall rendered under Niri/Wayland with NVIDIA RTX 4060 Ti. The native Pages repository is active. A clean Void VM verified the package key, the three default components, optional Lens, plain `xbps-install -Su` and migration to and from the authenticated channel. See the [installation guide](../README.md#quick-installation) and the [scope of the build verification](https://github.com/SirOtter0/skwd-wall/blob/release/beta29_2-candidate/docs/void/BETA29-2-REBUILD.md).
 
