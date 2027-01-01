@@ -379,6 +379,32 @@ class UserData(unittest.TestCase):
             settings.write_text(text)
             data.backup(self.out)
 
+    def test_directory_shared_with_other_programs(self):
+        """A restore replaces whole directories, so each one must belong to Skwd alone."""
+        self.write(self.home / ".config/user-dirs.dirs", 'XDG_PICTURES_DIR="$HOME/Im\u00e1genes"\n# x\nXDG_MUSIC_DIR="$HOME/"\n')
+        link = self.root / "link"
+        link.symlink_to(self.home / ".config")
+        for name, path in (("SKWD_WALL_V2_CONFIG", self.home / ".config"), ("SKWD_WALL_V2_CONFIG", link),
+                           ("SKWD_WALL_V2_STATE", self.home / ".local/state"), ("SKWD_WALL_V2_CACHE", self.home / ".local"),
+                           ("SKWD_WALL_V2_CACHE", self.home / "Im\u00e1genes"), ("SKWD_WALL_V2_CACHE", self.root / "xdg"),
+                           ("SKWD_WALL_V2_CACHE", self.home / "Pictures/Wallpapers"), ("SKWD_WALL_V2_CACHE", "/var/tmp")):
+            with self.subTest(name=name, path=path):
+                environment = {"HOME": str(self.home), "XDG_DATA_HOME": str(self.root / "xdg"), name: str(path)}
+                with self.assertRaisesRegex(data.Failure, "other programs|wallpaper folder"):
+                    data.directories(environment)
+                self.assertEqual(list(self.out.iterdir()), [])
+
+    def test_cache_that_holds_wallpapers(self):
+        settings = self.home / ".config/skwd-wall-v2/config.json"
+        for paths, library in (({"cache": "~/w"}, {"folders": ["~/w/mine"]}), ({"cache": "~/w", "wallpaper": "~/w"}, {}),
+                               ({"cache": "~/w", "videoWallpaper": "~/w/v"}, {})):
+            with self.subTest(paths=paths, library=library):
+                self.write(settings, json.dumps({"paths": paths, "library": library}))
+                with self.assertRaisesRegex(data.Failure, "wallpaper folder"):
+                    data.backup(self.out)
+        self.write(settings, json.dumps({"paths": {"cache": "~/w/cache", "wallpaper": "~/w"}, "library": {"folders": [3, ""]}}))
+        data.backup(self.out)  # A directory of its own inside a wallpaper folder is fine.
+
     def test_empty_variable(self):
         """Deck then keeps its catalogue in the directory where it was started."""
         self.write(self.home / ".config/skwd-wall-v2/config.json", "{}")
@@ -394,7 +420,9 @@ class UserData(unittest.TestCase):
 class Processes(unittest.TestCase):
     """Real processes under Skwd's names, in a private process namespace so that a real Skwd is never touched."""
 
-    @unittest.skipUnless(shutil.which("bwrap"), "needs Bubblewrap")
+    @unittest.skipUnless(shutil.which("bwrap") and subprocess.run(
+        ["bwrap", "--unshare-all", "--ro-bind", "/", "/", "--proc", "/proc", "true"], capture_output=True).returncode == 0,
+        "needs Bubblewrap and permission to use it")
     def test_stop_and_daemon_choice(self):
         script = Path(__file__).with_name("skwd-data-processes.py")
         result = subprocess.run(

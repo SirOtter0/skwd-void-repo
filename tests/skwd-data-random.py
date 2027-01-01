@@ -3,6 +3,7 @@
 Every case makes directories, links and settings at random, saves them, changes things at random and restores.
 The restore must either give back exactly what Skwd saw, or refuse and change nothing. It must never lose a file
 or change one outside Skwd's directories."""
+import atexit
 import contextlib
 import importlib.util
 import io
@@ -128,6 +129,7 @@ def one(random, root):
     data.stop = lambda: None
     archive, = out.iterdir()
     archive = archive.rename(Path(tempfile.gettempdir(), f"archive-{os.getpid()}.tar.gz"))
+    atexit.register(archive.unlink, missing_ok=True)
     for _ in range(random.randrange(4)):
         what = random.choice(["fill", "hop", "remove", "swap"])
         if what == "fill":

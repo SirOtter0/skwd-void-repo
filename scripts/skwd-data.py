@@ -12,10 +12,12 @@ Nothing is deleted: a restore renames the present data. The archive does not hol
 drawing models, or files outside Skwd's directories, except a linked config.json.
 """
 import argparse
+import contextlib
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import signal
 import stat
@@ -144,6 +146,40 @@ class Roots(dict):
     "places" also has the real directory behind every path, and "settings" the real path of the settings file."""
 
 
+def shared(environment, home, settings):
+    """{real directory: why it cannot be Skwd's alone}. A restore replaces whole directories."""
+    others = "is also used by other programs"
+    found = {name: others for name in ("/tmp", "/var/tmp", f"{home}/Pictures", f"{home}/.local")}
+    for variable, default in (("XDG_CONFIG_HOME", ".config"), ("XDG_CACHE_HOME", ".cache"),
+                              ("XDG_DATA_HOME", ".local/share"), ("XDG_STATE_HOME", ".local/state")):
+        found[f"{home}/{default}"] = others
+        found[environment.get(variable) or f"{home}/{default}"] = others
+    found[environment.get("XDG_RUNTIME_DIR") or "/tmp"] = others
+    pictures = f"{home}/Pictures"
+    with contextlib.suppress(OSError, UnicodeDecodeError):
+        listing = Path(environment.get("XDG_CONFIG_HOME") or f"{home}/.config", "user-dirs.dirs").read_text()
+        for name, path in re.findall(r'^\s*XDG_(\w+)_DIR="(.*)"', listing, re.MULTILINE):
+            path = path.replace("$HOME", home)
+            found[path] = others
+            pictures = path if name == "PICTURES" else pictures
+
+    def section(name):
+        return settings[name] if isinstance(settings.get(name), dict) else {}
+
+    library = section("library").get("folders")
+    for folder in (section("paths").get("wallpaper"), section("paths").get("videoWallpaper"),
+                   f"{home}/Pictures/Wallpapers", f"{pictures}/Wallpapers", *(library if isinstance(library, list) else ())):
+        if isinstance(folder, str) and folder:
+            found[home + folder[1:] if folder == "~" or folder.startswith("~/") else folder] = "holds a wallpaper folder"
+    places = {}
+    for path, reason in found.items():
+        # A folder that is not reachable now, such as one on a network, cannot be compared.
+        with contextlib.suppress(OSError, Failure):
+            if path.startswith("/"):
+                places[real(path)] = reason
+    return places
+
+
 def directories(environment):
     """The directories of Skwd, by the same rules as Skwd 1.0.0beta29 and 1.0.1."""
     for name in ("HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"):
@@ -163,9 +199,10 @@ def directories(environment):
     default_cache = f"{base('XDG_CACHE_HOME', '.cache')}/{NAME}"
     cache = environment.get("SKWD_WALL_V2_CACHE")
     settings = Path(config, "config.json")
-    if not cache and kind(settings):  # The variable wins over the setting.
-        root = json.loads(settings.read_text())
-        chosen = root.get("paths") if isinstance(root, dict) else None
+    content = json.loads(settings.read_text()) if kind(settings) else {}
+    content = content if isinstance(content, dict) else {}
+    if not cache:  # The variable wins over the setting.
+        chosen = content.get("paths")
         cache = chosen.get("cache") if isinstance(chosen, dict) else None
         if not isinstance(cache, str):
             cache = None
@@ -179,7 +216,7 @@ def directories(environment):
         "state": environment.get("SKWD_WALL_V2_STATE") or f"{state}/{NAME}",
         "scene settings": paper_state,
     }
-    roots, seen = Roots(), {}
+    roots, seen, foreign = Roots(), {}, shared(environment, home, content)
     roots.places = {}
     for name, path in found.items():
         path = Path(path)  # Not normalized: after a link, ".." is not the directory that the text suggests.
@@ -188,6 +225,10 @@ def directories(environment):
         place = real(path)
         if place == real(home) or place in real(home).parents:
             raise Failure(f"The {name} directory contains your whole home: {path}")
+        for other, reason in foreign.items():
+            if place == other or place in other.parents:
+                raise Failure(f"The {name} directory {path} {reason}: {other}. A restore would replace all of it. "
+                              "Give Skwd a directory of its own, or copy its files by hand.")
         if kind(path) not in (None, stat.S_IFDIR):
             raise Failure(f"The {name} path is not a directory: {path}")
         roots.places[str(path)] = str(place)

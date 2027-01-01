@@ -29,7 +29,7 @@ Programs of the two versions do not work together, and version 1.0.1 moves the w
 ```bash
 curl -q --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
     'https://raw.githubusercontent.com/SirOtter0/skwd-void-repo/main/scripts/skwd-data.py' --output ~/skwd-data.py &&
-printf '%s  %s\n' 'a28dbb9e4dd442f9bce152bec50e92093f3041b1c12540c219090ad0380ad70a' ~/skwd-data.py | sha256sum --strict -c -
+printf '%s  %s\n' '693bbae22a2b04556df47a0207b288c27b7d1ed53f2512eac1f8574424634d97' ~/skwd-data.py | sha256sum --strict -c -
 ```
 
 **2. Turn off whatever restarts Skwd**, if you set that up, but leave Skwd running. For a runit service of yours, use `sv once` with its directory. In a script with a loop, remove the loop. A line that only starts Skwd at login can stay.
@@ -41,6 +41,8 @@ python3 ~/skwd-data.py backup
 ```
 
 It closes Wall, the daemon, Paper and its renderers. Then it writes a new archive in your home and checks it. **Note the file name in its last line**: this is the copy that takes you back to beta29. The lines above it list what it holds. Your wallpaper folders, the Lens and drawing models, and most files that you linked from elsewhere are not included.
+
+Each of those directories must belong to Skwd alone, because a restore replaces all of it. If you chose one that other programs also use, or one that holds your wallpapers, the helper says so and saves nothing. Then give Skwd a directory of its own, or copy its files by hand.
 
 If Skwd is not running, the helper lists the directories that your terminal would give it and saves nothing. Start Skwd and repeat the command. If Skwd cannot start and the list is right, add `--this-shell`.
 
